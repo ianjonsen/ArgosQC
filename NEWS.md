@@ -1,3 +1,7 @@
+# ArgosQC 0.10-2.9003
+
+* Kinéis locations are now fitted with the `aniMotum` Kinéis (KI) observation model: the error radius (m) is passed to `aniMotum` as `error.radius`. SMRU: taken from the circular error ellipse (semi-major axis = semi-minor axis, orientation 0) of tags identified as Kinéis by `qc_kineis_tags()`. Wildlife Computers: taken from `Error radius` for locations with `Type` "Kineis", or from a circular error ellipse where `Error radius` is missing. Requires the development version of `aniMotum` with the KI observation model.
+
 # ArgosQC 0.10-2.9001
 
 * Kinéis locations: the `aniMotum` error ellipse scaling parameter `psi` is now fixed in the first-pass SSM fit for tags with Kinéis locations, in both near real-time and delayed-mode QC. Kinéis errors are serially correlated through CLS Kalman smoothing, and estimating `psi` collapses it towards zero and makes the SSM standard errors severely overconfident. Tags without Kinéis locations are fitted as before, with `psi` estimated.

@@ -90,6 +90,17 @@ smru_prep_loc <- function(smru,
            smin = as.numeric(smin),
            eor = as.numeric(eor))
 
+  ## Kinéis tags: pass the error radius (m) to aniMotum as `error.radius`, so
+  ##  their locations are fitted with the Kinéis (KI) observation model. SMRU
+  ##  encodes the radius as a circular error ellipse (smaj = smin, eor = 0);
+  ##  see qc_kineis_tags()
+  kineis <- qc_kineis_tags(smru$diag, id = "ref", source = "smru")
+  diag <- diag |>
+    mutate(error.radius = ifelse(ref %in% names(kineis)[kineis] &
+                                   !is.na(smaj) & smaj > 0 &
+                                   smaj == smin & eor == 0,
+                                 smaj, NA_real_))
+
   if("gps" %in% names(smru)) {
    gps <- smru$gps |>
      rename(date = d_date) |>

@@ -60,6 +60,31 @@ wc_prep_loc <- function(wc,
       )
   }
 
+  ## Kinéis locations (Type "Kineis"): pass the error radius (m) to aniMotum
+  ##  as `error.radius`, so they are fitted with the Kinéis (KI) observation
+  ##  model. Uses the `Error radius` column where given, otherwise a circular
+  ##  error ellipse (semi-major = semi-minor axis, orientation 0); see
+  ##  qc_kineis_tags()
+  is_kineis <- if ("Type" %in% names(wc$Locations)) {
+    grepl("^kin.{1,2}is$", trimws(as.character(wc$Locations$Type)),
+          ignore.case = TRUE, useBytes = TRUE)
+  } else {
+    rep(FALSE, nrow(wc$Locations))
+  }
+  radius <- if ("Error radius" %in% names(wc$Locations)) {
+    suppressWarnings(as.numeric(wc$Locations$`Error radius`))
+  } else {
+    rep(NA_real_, nrow(wc$Locations))
+  }
+  semi_major <- suppressWarnings(as.numeric(locs$`Error Semi-major axis`))
+  semi_minor <- suppressWarnings(as.numeric(locs$`Error Semi-minor axis`))
+  orientation <- suppressWarnings(as.numeric(locs$`Error Ellipse orientation`))
+  circle <- !is.na(semi_major) & semi_major > 0 & !is.na(semi_minor) &
+    !is.na(orientation) & semi_major == semi_minor & orientation == 0
+  radius <- ifelse(!is.na(radius) & radius > 0, radius,
+                   ifelse(circle, semi_major, NA_real_))
+  locs$error.radius <- ifelse(is_kineis, radius, NA_real_)
+
   locs <- locs |>
     rename(
       date = Date,
