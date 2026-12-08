@@ -63,8 +63,7 @@ wc_prep_loc <- function(wc,
   ## Kinéis locations (Type "Kineis"): pass the error radius (m) to aniMotum
   ##  as `error.radius`, so they are fitted with the Kinéis (KI) observation
   ##  model. Uses the `Error radius` column where given, otherwise a circular
-  ##  error ellipse (semi-major = semi-minor axis, orientation 0); see
-  ##  qc_kineis_tags()
+  ##  error ellipse (semi-major = semi-minor axis, orientation 0)
   is_kineis <- if ("Type" %in% names(wc$Locations)) {
     grepl("^kin.{1,2}is$", trimws(as.character(wc$Locations$Type)),
           ignore.case = TRUE, useBytes = TRUE)

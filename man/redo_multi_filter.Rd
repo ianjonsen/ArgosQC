@@ -27,7 +27,7 @@ redo_multi_filter(
 
 \item{diag_sf}{\code{sf}-projected diag to be used}
 
-\item{model}{model argument ("rw" or "crw) for \code{aniMotum::fit_ssm}}
+\item{model}{model argument ("rw", "crw" or "ou") for \code{aniMotum::fit_ssm}}
 
 \item{ts}{time.step argument for \code{aniMotum::fit_ssm}}
 

@@ -2,6 +2,7 @@
 
 export(accept_trim_dates)
 export(diagnostics)
+export(dm_upload)
 export(download_data)
 export(get_metadata)
 export(imos_smru_dm_qc)

@@ -19,7 +19,9 @@
 ##' @param obs ignored; the map always shows the Argos locations (kept for compatibility)
 ##' @param mpath path to write map file
 ##' @param dpath path to write all other diagnostic files
-##' @param QCmode ignored (kept for compatibility)
+##' @param QCmode the QC mode. Near real-time QC (`"nrt"`, the default) writes
+##' one map per day, named `map_<cid>_<date>.png`; delayed-mode QC (`"dm"`)
+##' overwrites one map per campaign, named `map_<cid>.png`
 ##' @param tag_mfr ignored (kept for compatibility)
 ##' @param cid SMRU campaign id (from config file). Ignored if WC data is used.
 ##'
@@ -58,7 +60,7 @@ diagnostics <-
 
     ## map of all QC'd tracks: SSM-estimated tracks, each with its Argos
     ##  locations in a light tint of the track's hue (see qc_track_map())
-    qc_track_map(fit, what = what, cut = cut, mpath = mpath, cid = cid)
+    qc_track_map(fit, what = what, cut = cut, mpath = mpath, cid = cid, QCmode = QCmode)
 
     ## latitude and longitude coverage plots, in the map's style: each
     ##  deployment in its own hue, the SSM-estimated track over its Argos

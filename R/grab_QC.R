@@ -148,6 +148,7 @@ grab_QC <- function(x, what = "fitted", cut = FALSE, as_sf = FALSE, normalise = 
                    if("keep" %in% names(out)) out[, c("id", "date", "x.se", "y.se", "keep", "geometry")]
                    else out[, c("id", "date", "x.se", "y.se", "geometry")]
                    },
+                 ou = ,
                  crw = {
                    ## deal w fit objects from <= 0.6-9, which don't contain s, s.se
                    if(all(c("s","s.se") %in% names(out))) {
@@ -230,6 +231,7 @@ grab_QC <- function(x, what = "fitted", cut = FALSE, as_sf = FALSE, normalise = 
                      out[, c("id", "date", "lon", "lat", "x", "y", "x.se", "y.se")]
                    }
                    },
+                 ou = ,
                  crw = {
                    if(all(c("s","s.se") %in% names(out))) {
                      if("keep" %in% names(out)) {

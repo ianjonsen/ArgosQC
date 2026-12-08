@@ -4,7 +4,7 @@
 ##'
 ##' @param fit aniMotum fit object from first round of filtering
 ##' @param diag_sf \code{sf}-projected diag to be used
-##' @param model model argument ("rw" or "crw) for \code{aniMotum::fit_ssm}
+##' @param model model argument ("rw", "crw" or "ou") for \code{aniMotum::fit_ssm}
 ##' @param ts time.step argument for \code{aniMotum::fit_ssm}
 ##' @param vmax threshold travel speed (m/s) to apply during track pre-filtering
 ##' @param ang sdafilter argument

@@ -4,12 +4,10 @@
 \alias{qc_fix_psi}
 \title{Decide, for each tag, whether to fix the aniMotum psi parameter}
 \usage{
-qc_fix_psi(ids, kineis, fix.psi = NULL)
+qc_fix_psi(ids, fix.psi = NULL)
 }
 \arguments{
 \item{ids}{tag identifiers, in the order of the tracks to be fitted}
-
-\item{kineis}{named logical vector from \code{qc_kineis_tags()}}
 
 \item{fix.psi}{optional logical from the config file}
 }
@@ -17,8 +15,12 @@ qc_fix_psi(ids, kineis, fix.psi = NULL)
 a logical vector aligned with \code{ids}
 }
 \description{
-\code{psi} is fixed for tags with Kinéis locations and estimated
-otherwise, in both near real-time and delayed-mode QC. A \code{fix.psi} value
-in the \code{model} block of the config file overrides this for all tags.
+\code{psi} is estimated for all tags unless \code{fix.psi} is set in the
+\code{model} block of the config file, which fixes (\code{true}) or estimates
+(\code{false}) it for all tags in the first-pass SSM fit. Kinéis locations need
+no special handling here: \code{aniMotum} fits them with the Kinéis (KI)
+observation model, which does not use \code{psi}. \code{psi} scales Argos error
+ellipses only, so \code{aniMotum} drops it for tracks with only KI locations,
+and estimates it from the Argos ellipses of tracks with both.
 }
 \keyword{internal}

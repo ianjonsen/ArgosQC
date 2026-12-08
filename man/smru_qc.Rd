@@ -86,8 +86,9 @@ Homebrew).
 }
 \item \code{model} config block specifies model- and data-specific parameters:
 \itemize{
-\item \code{model} the aniMotum SSM model to be used for the location QC - typically
-either \code{rw} or \code{crw}.
+\item \code{model} the aniMotum SSM used for the location QC: \code{rw} (random walk),
+\code{crw} (correlated random walk) or \code{ou} (Ornstein-Uhlenbeck velocity). Any of
+the three can be used with any location data (Argos, Kinéis, GPS).
 \item \code{vmax} for SSM fitting; max travel rate (m/s) to identify implausible
 locations
 \item \code{time.step} the prediction interval (in decimal hours) to be used by the
@@ -129,8 +130,9 @@ predicted locations (default is 72 h)
 Mode QC.
 \item \code{fix.psi} optional; \code{true} or \code{false}. Fixes (or estimates) the
 \code{aniMotum} error ellipse scaling parameter \code{psi} in the first-pass SSM
-fit for all tags. If absent, \code{psi} is fixed for tags with Kinéis
-locations and estimated otherwise (see \code{qc_kineis_tags()}).
+fit for all tags. If absent, \code{psi} is estimated from the Argos error
+ellipses. Kinéis (KI) locations are fitted with the KI observation
+model, which does not use \code{psi}.
 \item \code{inactive.days} optional; near real-time QC only. If no tag has
 transmitted (Argos location or GPS fix) for more than this many days, the
 QC stops with an error before any output is written (default is 7 days).

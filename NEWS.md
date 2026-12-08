@@ -1,3 +1,35 @@
+# ArgosQC 0.10-2.9006
+
+* New `dm_upload()`: opens the map and latitude and longitude coverage plots of a delayed-mode QC run for review, lists the deployments to be uploaded and those not uploaded (with their registry reasons), and uploads the zip file to AODN by sftp after the operator confirms. `imos_smru_dm_qc()` calls it when `upload = TRUE`; with `upload = FALSE`, run it later. It reads the run record `qc/diag/<cid>_dm_run.json`, written by `imos_smru_dm_qc()`, and stops unless the zip file is unchanged since the run (MD5 checksum) and the map and coverage plots were written during that run.
+
+* Delayed-mode QC maps are now named `map_<cid>.png` and overwritten on each run. Near real-time QC maps keep the date in the file name (`map_<cid>_<date>.png`).
+
+* The `aniMotum` Ornstein-Uhlenbeck velocity SSM (`"ou"`) can now be used for the location QC of any data, alongside `"rw"` and `"crw"`: set `"model": "ou"` in the config `model` block. `grab_QC()` returns the `ou` velocity and speed estimates as it does for `crw`.
+
+* `smru_qc()` and `wc_qc()` stop with a clear message unless the config `model` is `"rw"`, `"crw"` or `"ou"` (see `qc_check_model()`). Previously, an unsupported model made every SSM fit fail with no message.
+
+* Requires `aniMotum` (>= 1.5-0.9004), the development version (`Remotes: ianjonsen/aniMotum@dev`), for the Kinéis (KI) observation model and the `ou` model.
+
+* SMRU Kinéis locations are now identified location by location (circular error ellipse: semi-major axis equal to semi-minor axis, orientation 0), not tag by tag. A tag with both Argos and Kinéis locations has each fitted with its own `aniMotum` observation model. Previously, the Kinéis locations of such SMRU tags were fitted as Argos locations.
+
+* `psi` is no longer fixed automatically for tags with Kinéis locations. `aniMotum` fits Kinéis locations with the KI observation model, which does not use `psi`, so fits of tags with only Kinéis locations are unchanged. For tags with both Argos and Kinéis locations, `psi` is now estimated from the Argos error ellipses; Wildlife Computers tags of this kind previously had `psi` fixed. A first-pass fit that fails is refitted with `psi` fixed, as before. The optional config `fix.psi` entry still fixes (or estimates) `psi` for all tags. `qc_kineis_tags()` is removed.
+
+# ArgosQC 0.10-2.9005
+
+* `imos_smru_dm_qc()` now QCs every deployment with Argos locations in the campaign .mdb file (except those in the dropIDs file), and uploads to AODN only the deployments in the IMOS metadata file. Deployments in the metadata file keep their animal measurements and release date, time and position; deployments not in it are QC'd with built metadata, which have no animal measurements. `build.meta` now defaults to `TRUE`.
+
+* The full QC output of every QC'd deployment is saved in `local.dir` (default `qc/dm_all`). The AODN output is written again from the `smru_qc()` results with the deployments not in the metadata file added to dropIDs, so the uploaded rows are written exactly as in the full output.
+
+* New `upload.built` argument (default `FALSE`): include deployments not in the metadata file in the AODN upload. Use only with AODN's approval.
+
+* New registry file (`registry`, default `dm_not_uploaded.csv` in `wd`): one row per deployment not uploaded to AODN, for all DM QC'd campaigns, with the reason (not in the metadata file and QC'd; not in the metadata file and not QC'd; dropIDs file). Each run replaces the campaign's rows.
+
+* Before upload, the zip file is checked for deployments that must not be uploaded; the run stops and the zip file is removed if any is found.
+
+* With `"server.check": false`, deployments not in the metadata file can no longer stop the run: the operator chooses to QC only the deployments in the metadata file (the others are recorded in the registry as not QC'd) or to stop.
+
+* `smru_meta_dm()` notes a possible SMRU_Ref mismatch when a campaign has metadata file rows with no tag data and tag data deployments missing from the metadata file.
+
 # ArgosQC 0.10-2.9003
 
 * Kinéis locations are now fitted with the `aniMotum` Kinéis (KI) observation model: the error radius (m) is passed to `aniMotum` as `error.radius`. SMRU: taken from the circular error ellipse (semi-major axis = semi-minor axis, orientation 0) of tags identified as Kinéis by `qc_kineis_tags()`. Wildlife Computers: taken from `Error radius` for locations with `Type` "Kineis", or from a circular error ellipse where `Error radius` is missing. Requires the development version of `aniMotum` with the KI observation model.

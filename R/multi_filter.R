@@ -4,7 +4,7 @@
 ##'
 ##' @param x \code{sf}-projected diag file of locations to be filtered
 ##' @param vmax for prefilter
-##' @param model \code{aniMotum} model ("rw" orr "crw)
+##' @param model \code{aniMotum} SSM: "rw", "crw" or "ou"
 ##' @param ts \code{foieGrsa} time.step
 ##' @param verbose turn on/off furrr::future_map progress indicator
 ##' @param fix.psi optional logical vector, one element per track (row of
@@ -46,4 +46,28 @@ multi_filter <- function(x,
     do.call(rbind, .)
 
   return(fit)
+}
+
+
+##' @title Check the SSM named in the config file
+##'
+##' @description Stops with a clear message unless `model` is one of the
+##' `aniMotum` SSMs used for the location QC: "rw" (random walk), "crw"
+##' (correlated random walk) or "ou" (Ornstein-Uhlenbeck velocity). Without this
+##' check, an unsupported model makes every `aniMotum::fit_ssm()` call fail
+##' inside `try()`, with no message.
+##'
+##' @param model the config `model` block `model` entry
+##'
+##' @md
+##' @keywords internal
+
+qc_check_model <- function(model) {
+  ok <- c("rw", "crw", "ou")
+  if (is.null(model) || length(model) != 1 || is.na(model) || !model %in% ok) {
+    stop("The config model block 'model' must be one of \"rw\", \"crw\" or \"ou\"; got ",
+         if (is.null(model) || length(model) == 0) "nothing" else
+           paste0("\"", paste(model, collapse = "\", \""), "\""), ".", call. = FALSE)
+  }
+  invisible(model)
 }

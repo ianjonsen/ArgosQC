@@ -115,10 +115,21 @@ qc_track_map_draw <- function(locs, obs, file, title = NULL) {
   invisible(p)
 }
 
+## the map file. Near real-time QC keeps one map per day, so the file name
+##  carries the date; delayed-mode QC overwrites one map per campaign
+qc_map_file <- function(mpath, cid = NULL, QCmode = "nrt") {
+  dated <- is.null(QCmode) || identical(as.character(QCmode), "nrt")
+  stem <- paste(c("map",
+                  if (!is.null(cid)) paste(cid, collapse = "_"),
+                  if (dated) as.character(Sys.Date())),
+                collapse = "_")
+  file.path(mpath, paste0(stem, ".png"))
+}
+
 ## build and save the map for diagnostics()
-qc_track_map <- function(fit, what = "predicted", cut = FALSE, mpath, cid = NULL) {
+qc_track_map <- function(fit, what = "predicted", cut = FALSE, mpath, cid = NULL,
+                         QCmode = "nrt") {
   d <- qc_track_map_data(fit, what = what, cut = cut)
-  file <- file.path(mpath, paste0("map_", if (!is.null(cid)) paste0(paste(cid, collapse = "_"), "_"),
-                                  Sys.Date(), ".png"))
+  file <- qc_map_file(mpath, cid = cid, QCmode = QCmode)
   qc_track_map_draw(d$locs, d$obs, file, title = if (!is.null(cid)) paste(cid, collapse = ", "))
 }

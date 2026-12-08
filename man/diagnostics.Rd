@@ -44,7 +44,9 @@ diagnostics(
 
 \item{dpath}{path to write all other diagnostic files}
 
-\item{QCmode}{ignored (kept for compatibility)}
+\item{QCmode}{the QC mode. Near real-time QC (\code{"nrt"}, the default) writes
+one map per day, named \verb{map_<cid>_<date>.png}; delayed-mode QC (\code{"dm"})
+overwrites one map per campaign, named \verb{map_<cid>.png}}
 
 \item{tag_mfr}{ignored (kept for compatibility)}
 

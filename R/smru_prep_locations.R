@@ -90,15 +90,15 @@ smru_prep_loc <- function(smru,
            smin = as.numeric(smin),
            eor = as.numeric(eor))
 
-  ## Kinéis tags: pass the error radius (m) to aniMotum as `error.radius`, so
-  ##  their locations are fitted with the Kinéis (KI) observation model. SMRU
-  ##  encodes the radius as a circular error ellipse (smaj = smin, eor = 0);
-  ##  see qc_kineis_tags()
-  kineis <- qc_kineis_tags(smru$diag, id = "ref", source = "smru")
+  ## Kinéis locations: pass the error radius (m) to aniMotum as
+  ##  `error.radius`, so they are fitted with the Kinéis (KI) observation
+  ##  model. SMRU encodes the radius as a circular error ellipse (smaj = smin,
+  ##  eor = 0); legacy Argos Kalman filter ellipses are never circular. Decided
+  ##  location by location, so a tag with both Argos and Kinéis locations has
+  ##  each fitted with its own observation model
   diag <- diag |>
-    mutate(error.radius = ifelse(ref %in% names(kineis)[kineis] &
-                                   !is.na(smaj) & smaj > 0 &
-                                   smaj == smin & eor == 0,
+    mutate(error.radius = ifelse(!is.na(smaj) & !is.na(smin) & !is.na(eor) &
+                                   smaj > 0 & smaj == smin & eor == 0,
                                  smaj, NA_real_))
 
   if("gps" %in% names(smru)) {

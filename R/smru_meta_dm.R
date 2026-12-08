@@ -250,6 +250,19 @@ smru_meta_dm <- function(meta,
   in_data <- unique(as.character(smru$diag$ref[!is.na(smru$diag$lat)]))
   in_data <- in_data[smru_cid(in_data) %in% cid]
   missing <- setdiff(in_data, c(meta$device_id, dropIDs))
+
+  ## possible reference mismatch: metadata file rows with no tag data, in a
+  ##  campaign that also has tag data deployments missing from the metadata
+  ##  file. A misspelt SMRU_Ref would leave the animal without its metadata
+  ##  file entry, so without its measurements
+  no_data <- setdiff(meta$device_id, c(in_data, dropIDs))
+  if (length(no_data) > 0 && length(missing) > 0) {
+    note("review", "Possible SMRU_Ref mismatch. In the metadata file, with no tag data: ",
+         paste(sort(no_data), collapse = ", "), ". In the tag data, not in the metadata file: ",
+         paste(sort(missing), collapse = ", "), ". If these are the same animals, correct ",
+         "SMRU_Ref in the metadata file, so their measurements are kept.")
+  }
+
   attr(meta, "built") <- NULL
   attr(meta, "notes") <- NULL
   if (length(missing) == 0) {

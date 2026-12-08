@@ -14,7 +14,7 @@ imos_smru_dm_qc(
   release_site = NULL,
   state_country = NULL,
   dropIDs = NULL,
-  build.meta = NULL,
+  build.meta = TRUE,
   model.args = list(),
   smru.usr = NULL,
   smru.pwd = NULL,
@@ -22,6 +22,9 @@ imos_smru_dm_qc(
   download = NULL,
   review = TRUE,
   upload = TRUE,
+  upload.built = FALSE,
+  local.dir = "qc/dm_all",
+  registry = "dm_not_uploaded.csv",
   aodn.user = "",
   aodn.path = "/data/IMOS/AATAMS/ANIMAL_TRACKING_SATTAG_QC/dm/",
   ...
@@ -43,7 +46,10 @@ body, WMO ID and tag type are checked against the SMRU data server, whose
 values are used where they differ; the QC stops if the server cannot be
 reached. Set \code{"server.check": false} in the config setup block to skip the
 SMRU server check for one campaign: ptt, body, WMO ID and tag type are then
-taken from the metadata file unchecked, and \code{build.meta} must be \code{false}}
+taken from the metadata file unchecked, and no metadata can be built. If
+the campaign then has deployments that are not in the metadata file, the
+operator chooses to QC only the deployments in the metadata file (the
+others are recorded in \code{registry} as not QC'd) or to stop}
 
 \item{species}{the species scientific name. Required only if it cannot be
 read from \code{meta.file} or an existing config file}
@@ -61,8 +67,9 @@ Default: from the release site lookup table}
 the existing config value, or an existing \verb{<cid>_dropIDs.csv} in \code{wd}.
 Deployments are QC'd whether or not they have a WMO ID}
 
-\item{build.meta}{logical; QC deployments that are in the tag data but not
-in the metadata file, with metadata built from the SMRU data server (ptt,
+\item{build.meta}{logical (default \code{TRUE}); QC deployments that are in the
+tag data but not in the metadata file, with metadata built from the SMRU
+data server (ptt,
 body, WMO ID, tag type), the Argos locations (release date and position,
 after any pre-deployment test transmissions), the .mdb deployments table
 \code{LOCATION} (release site, used if within 50 km of the estimated release
@@ -70,8 +77,10 @@ position; otherwise a known site within 10 km of the daily median
 position on any of the first 7 days; otherwise the nearest known site
 within 50 km, or the config \code{meta} release site within 50 km) and the config \code{meta} block (species). The built
 metadata are listed for confirmation and recorded in
-\verb{qc/diag/<cid>_built_metadata.csv}. \code{NULL} (default) uses \code{"build.meta"}
-in the config setup block (\code{false} if absent)}
+\verb{qc/diag/<cid>_built_metadata.csv}. Built metadata have no animal
+measurements. With \code{FALSE}, deployments not in the metadata file are not
+QC'd, and are recorded in \code{registry} as not QC'd. The value used is
+written to the config setup block}
 
 \item{model.args}{a named list of \code{model} settings that replace the
 species defaults or the existing config values, e.g. \code{list(dist = 50)}}
@@ -91,8 +100,20 @@ per run, so the trim review and the QC use the same data}
 \item{review}{logical; review the suggested track end dates interactively
 (\code{TRUE}), or use the \code{trimIDs} file set in the config file (\code{FALSE})}
 
-\item{upload}{logical; offer to upload the zip file to AODN. The upload
-always needs confirmation in an interactive session}
+\item{upload}{logical; review and upload the zip file with \code{\link[=dm_upload]{dm_upload()}}
+once the QC is done. The upload always needs confirmation in an
+interactive session. With \code{FALSE}, call \code{\link[=dm_upload]{dm_upload()}} later}
+
+\item{upload.built}{logical (default \code{FALSE}); include deployments that are
+not in the metadata file (built metadata, without animal measurements) in
+the AODN upload. Set \code{TRUE} only with AODN's approval}
+
+\item{local.dir}{the directory, relative to \code{wd}, for the full QC output of
+every QC'd deployment. Default: \code{"qc/dm_all"}}
+
+\item{registry}{the .csv file of deployments not uploaded to AODN, for all
+DM QC'd campaigns (relative to \code{wd}, or a path). Default:
+\code{"dm_not_uploaded.csv"}}
 
 \item{aodn.user}{the AODN sftp username. If blank, it is asked for at
 upload time}
@@ -103,8 +124,10 @@ upload time}
 }
 \value{
 invisibly, a list with the config file path, the \code{trimIDs} file
-path (or \code{NULL}), the zip file path, whether the upload succeeded, and the
-value returned by \code{\link[=smru_qc]{smru_qc()}}
+path (or \code{NULL}), the full output directory, the zip file path (\code{NULL} if
+there is nothing to upload), the deployments not uploaded, the registry
+file path, whether the upload succeeded, and the value returned by
+\code{\link[=smru_qc]{smru_qc()}}
 }
 \description{
 Runs the whole delayed-mode (DM) QC of one IMOS SMRU tag
@@ -114,12 +137,36 @@ campaign (seals or turtles) and records it:
 \item suggests track end dates with \code{\link[=smru_suggest_trim]{smru_suggest_trim()}} and opens the review
 PDF;
 \item asks the operator to accept, edit or reject the suggested end dates;
-\item runs \code{\link[=smru_qc]{smru_qc()}};
-\item zips the output .csv files;
-\item uploads the zip file to AODN by sftp, after the operator confirms.
+\item runs \code{\link[=smru_qc]{smru_qc()}} on every deployment in the campaign .mdb file, except
+those in the dropIDs file;
+\item saves the full QC output to \code{local.dir};
+\item writes the AODN output, with only the deployments in the IMOS metadata
+file, and zips it;
+\item records the deployments that are not uploaded in the \code{registry} file;
+\item with \code{upload = TRUE}, calls \code{\link[=dm_upload]{dm_upload()}}, which opens the map and
+coverage plots for review and uploads the zip file to AODN by sftp, after
+the operator confirms. With \code{upload = FALSE}, run \code{\link[=dm_upload]{dm_upload()}} later.
 }
 }
 \details{
+Deployments QC'd and uploaded. Every deployment with Argos locations in the
+campaign .mdb file is QC'd, except those in the dropIDs file. Deployments in
+the IMOS metadata file keep every field of their metadata file entry
+(animal measurements, release date, time and position); only ptt, body, WMO
+ID and tag type are replaced by SMRU data server values where they differ.
+Deployments not in the metadata file are QC'd with metadata built from
+external sources (see \code{build.meta}), which cannot supply animal
+measurements. Their QC output is saved in \code{local.dir} only, and they are not
+uploaded to AODN unless \code{upload.built = TRUE}. Before upload, the zip file
+is checked: the run stops, and the zip file is removed, if it holds any
+deployment that should not be uploaded.
+
+Registry. \code{registry} is one .csv file for all DM QC'd campaigns, with one
+row for each deployment not uploaded to AODN, and the reason: not in the
+metadata file (QC'd, or not QC'd), or in the dropIDs file (not QC'd). Each
+run replaces the campaign's rows, so a deployment added to the metadata file
+leaves the registry when its campaign is run again.
+
 Config file. If \code{config} exists, it is read and these settings are applied:
 \code{"QCmode": "dm"}; \code{"diag.dir": "qc/diag"}; for Weddell seals,
 \code{"time.step": 6} and \code{"min.gap": 48}; the \code{meta} section derived as below;
@@ -160,8 +207,16 @@ Records. Each run writes:
 \item \verb{<cid>_trimIDs.csv} (if any track is truncated);
 \item \verb{qc/diag/<cid>_dm_log.txt}, appended on each run, with the ArgosQC and
 aniMotum versions (and git commits where available), the review
-decision, the files zipped and the sftp outcome.
+decision, the deployments not uploaded, the files zipped and the sftp
+outcome;
+\item the campaign's rows in the \code{registry} file;
+\item \verb{qc/diag/<cid>_dm_run.json}, the run record read by \code{\link[=dm_upload]{dm_upload()}}: the
+zip file and its MD5 checksum, the map and coverage plots, and the
+deployments uploaded and not uploaded.
 }
+
+The map is \verb{<maps.dir>/map_<cid>.png}, overwritten on each run (near
+real-time QC maps are dated).
 }
 \examples{
 \dontrun{

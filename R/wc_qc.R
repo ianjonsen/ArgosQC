@@ -63,8 +63,9 @@
 ##'   `end_date` and/or `start_date` column (UTC). See `trim_locs()`. Can be NULL
 ##'   or absent. The QC stops if `trimIDs` is set and `QCmode` is not `dm`.
 ##' * `model` config block specifies model- and data-specific parameters:
-##'   * `model` the aniMotum SSM model to be used for the location QC - typically
-##' either `rw` or `crw`.
+##'   * `model` the aniMotum SSM used for the location QC: `rw` (random walk),
+##'   `crw` (correlated random walk) or `ou` (Ornstein-Uhlenbeck velocity). Any of
+##'   the three can be used with any location data (Argos, Kinéis, GPS).
 ##'   * `vmax` for SSM fitting; max travel rate (m/s) to identify implausible
 ##'   locations
 ##'   * `time.step` the prediction interval (in decimal hours) to be used by the
@@ -106,8 +107,9 @@
 ##'   Mode QC.
 ##'   * `fix.psi` optional; `true` or `false`. Fixes (or estimates) the
 ##'   `aniMotum` error ellipse scaling parameter `psi` in the first-pass SSM
-##'   fit for all tags. If absent, `psi` is fixed for tags with Kinéis
-##'   locations and estimated otherwise (see `qc_kineis_tags()`).
+##'   fit for all tags. If absent, `psi` is estimated from the Argos error
+##'   ellipses. Kinéis (KI) locations are fitted with the KI observation
+##'   model, which does not use `psi`.
 ##'   * `pred.int` the prediction interval (h) to use for sub-sampling predicted
 ##'   locations in near real-time QC. Ignored in delayed-mode QC, where
 ##'   predicted locations are output at the SSM `time.step`.
@@ -185,6 +187,9 @@ wc_qc <- function(wd,
          "Track truncation can only be used in delayed-mode QC (QCmode = \"dm\").",
          call. = FALSE)
   }
+
+  ## the aniMotum SSM used for the QC: "rw", "crw" or "ou"
+  qc_check_model(conf$model$model)
 
   what <- "p"
   if(conf$model$reroute) what <- "r"
@@ -285,11 +290,9 @@ wc_qc <- function(wd,
   ## FIT QC SSM in 2 passes
   ## First pass SSM-filter
   message("Fitting QC SSM - first pass...")
-  ## fix psi for tags with Kinéis locations (or as set by fix.psi in the
-  ##  config model block); see qc_fix_psi()
-  fix_psi <- qc_fix_psi(locs_sf$DeploymentID,
-                        kineis = qc_kineis_tags(wc$Locations, id = "DeploymentID", source = "wc"),
-                        fix.psi = conf$model$fix.psi)
+  ## psi is estimated unless fixed by fix.psi in the config model block; the
+  ##  KI observation model for Kinéis locations does not use it (see qc_fix_psi())
+  fix_psi <- qc_fix_psi(locs_sf$DeploymentID, fix.psi = conf$model$fix.psi)
   if (any(fix_psi)) message("psi fixed for ", sum(fix_psi), " of ", length(fix_psi), " tags")
 
   fit1 <- multi_filter(locs_sf,

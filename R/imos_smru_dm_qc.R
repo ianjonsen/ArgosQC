@@ -6,11 +6,35 @@
 ##' 2) suggests track end dates with [smru_suggest_trim()] and opens the review
 ##'    PDF;
 ##' 3) asks the operator to accept, edit or reject the suggested end dates;
-##' 4) runs [smru_qc()];
-##' 5) zips the output .csv files;
-##' 6) uploads the zip file to AODN by sftp, after the operator confirms.
+##' 4) runs [smru_qc()] on every deployment in the campaign .mdb file, except
+##'    those in the dropIDs file;
+##' 5) saves the full QC output to `local.dir`;
+##' 6) writes the AODN output, with only the deployments in the IMOS metadata
+##'    file, and zips it;
+##' 7) records the deployments that are not uploaded in the `registry` file;
+##' 8) with `upload = TRUE`, calls [dm_upload()], which opens the map and
+##'    coverage plots for review and uploads the zip file to AODN by sftp, after
+##'    the operator confirms. With `upload = FALSE`, run [dm_upload()] later.
 ##'
 ##' @details
+##' Deployments QC'd and uploaded. Every deployment with Argos locations in the
+##' campaign .mdb file is QC'd, except those in the dropIDs file. Deployments in
+##' the IMOS metadata file keep every field of their metadata file entry
+##' (animal measurements, release date, time and position); only ptt, body, WMO
+##' ID and tag type are replaced by SMRU data server values where they differ.
+##' Deployments not in the metadata file are QC'd with metadata built from
+##' external sources (see `build.meta`), which cannot supply animal
+##' measurements. Their QC output is saved in `local.dir` only, and they are not
+##' uploaded to AODN unless `upload.built = TRUE`. Before upload, the zip file
+##' is checked: the run stops, and the zip file is removed, if it holds any
+##' deployment that should not be uploaded.
+##'
+##' Registry. `registry` is one .csv file for all DM QC'd campaigns, with one
+##' row for each deployment not uploaded to AODN, and the reason: not in the
+##' metadata file (QC'd, or not QC'd), or in the dropIDs file (not QC'd). Each
+##' run replaces the campaign's rows, so a deployment added to the metadata file
+##' leaves the registry when its campaign is run again.
+##'
 ##' Config file. If `config` exists, it is read and these settings are applied:
 ##' `"QCmode": "dm"`; `"diag.dir": "qc/diag"`; for Weddell seals,
 ##' `"time.step": 6` and `"min.gap": 48`; the `meta` section derived as below;
@@ -48,7 +72,15 @@
 ##' 2) `<cid>_trimIDs.csv` (if any track is truncated);
 ##' 3) `qc/diag/<cid>_dm_log.txt`, appended on each run, with the ArgosQC and
 ##'    aniMotum versions (and git commits where available), the review
-##'    decision, the files zipped and the sftp outcome.
+##'    decision, the deployments not uploaded, the files zipped and the sftp
+##'    outcome;
+##' 4) the campaign's rows in the `registry` file;
+##' 5) `qc/diag/<cid>_dm_run.json`, the run record read by [dm_upload()]: the
+##'    zip file and its MD5 checksum, the map and coverage plots, and the
+##'    deployments uploaded and not uploaded.
+##'
+##' The map is `<maps.dir>/map_<cid>.png`, overwritten on each run (near
+##' real-time QC maps are dated).
 ##'
 ##' @param cid the SMRU campaign id, e.g. `"ct155"`
 ##' @param wd the working directory for the campaign's DM QC
@@ -62,7 +94,10 @@
 ##'   values are used where they differ; the QC stops if the server cannot be
 ##'   reached. Set `"server.check": false` in the config setup block to skip the
 ##'   SMRU server check for one campaign: ptt, body, WMO ID and tag type are then
-##'   taken from the metadata file unchecked, and `build.meta` must be `false`
+##'   taken from the metadata file unchecked, and no metadata can be built. If
+##'   the campaign then has deployments that are not in the metadata file, the
+##'   operator chooses to QC only the deployments in the metadata file (the
+##'   others are recorded in `registry` as not QC'd) or to stop
 ##' @param species the species scientific name. Required only if it cannot be
 ##'   read from `meta.file` or an existing config file
 ##' @param common_name the species common name. Default: from the species
@@ -74,8 +109,9 @@
 ##' @param dropIDs a .csv file of deployments to exclude from the QC. Default:
 ##'   the existing config value, or an existing `<cid>_dropIDs.csv` in `wd`.
 ##'   Deployments are QC'd whether or not they have a WMO ID
-##' @param build.meta logical; QC deployments that are in the tag data but not
-##'   in the metadata file, with metadata built from the SMRU data server (ptt,
+##' @param build.meta logical (default `TRUE`); QC deployments that are in the
+##'   tag data but not in the metadata file, with metadata built from the SMRU
+##'   data server (ptt,
 ##'   body, WMO ID, tag type), the Argos locations (release date and position,
 ##'   after any pre-deployment test transmissions), the .mdb deployments table
 ##'   `LOCATION` (release site, used if within 50 km of the estimated release
@@ -83,8 +119,10 @@
 ##'   position on any of the first 7 days; otherwise the nearest known site
 ##'   within 50 km, or the config `meta` release site within 50 km) and the config `meta` block (species). The built
 ##'   metadata are listed for confirmation and recorded in
-##'   `qc/diag/<cid>_built_metadata.csv`. `NULL` (default) uses `"build.meta"`
-##'   in the config setup block (`false` if absent)
+##'   `qc/diag/<cid>_built_metadata.csv`. Built metadata have no animal
+##'   measurements. With `FALSE`, deployments not in the metadata file are not
+##'   QC'd, and are recorded in `registry` as not QC'd. The value used is
+##'   written to the config setup block
 ##' @param model.args a named list of `model` settings that replace the
 ##'   species defaults or the existing config values, e.g. `list(dist = 50)`
 ##' @param smru.usr,smru.pwd the SMRU data server login. Required for a new
@@ -98,16 +136,27 @@
 ##'   per run, so the trim review and the QC use the same data
 ##' @param review logical; review the suggested track end dates interactively
 ##'   (`TRUE`), or use the `trimIDs` file set in the config file (`FALSE`)
-##' @param upload logical; offer to upload the zip file to AODN. The upload
-##'   always needs confirmation in an interactive session
+##' @param upload logical; review and upload the zip file with [dm_upload()]
+##'   once the QC is done. The upload always needs confirmation in an
+##'   interactive session. With `FALSE`, call [dm_upload()] later
+##' @param upload.built logical (default `FALSE`); include deployments that are
+##'   not in the metadata file (built metadata, without animal measurements) in
+##'   the AODN upload. Set `TRUE` only with AODN's approval
+##' @param local.dir the directory, relative to `wd`, for the full QC output of
+##'   every QC'd deployment. Default: `"qc/dm_all"`
+##' @param registry the .csv file of deployments not uploaded to AODN, for all
+##'   DM QC'd campaigns (relative to `wd`, or a path). Default:
+##'   `"dm_not_uploaded.csv"`
 ##' @param aodn.user the AODN sftp username. If blank, it is asked for at
 ##'   upload time
 ##' @param aodn.path the AODN sftp directory for DM QC files
 ##' @param ... further arguments passed to [smru_suggest_trim()]
 ##'
 ##' @return invisibly, a list with the config file path, the `trimIDs` file
-##'   path (or `NULL`), the zip file path, whether the upload succeeded, and the
-##'   value returned by [smru_qc()]
+##'   path (or `NULL`), the full output directory, the zip file path (`NULL` if
+##'   there is nothing to upload), the deployments not uploaded, the registry
+##'   file path, whether the upload succeeded, and the value returned by
+##'   [smru_qc()]
 ##'
 ##' @examples
 ##' \dontrun{
@@ -139,7 +188,7 @@ imos_smru_dm_qc <- function(cid,
                             release_site = NULL,
                             state_country = NULL,
                             dropIDs = NULL,
-                            build.meta = NULL,
+                            build.meta = TRUE,
                             model.args = list(),
                             smru.usr = NULL,
                             smru.pwd = NULL,
@@ -147,6 +196,9 @@ imos_smru_dm_qc <- function(cid,
                             download = NULL,
                             review = TRUE,
                             upload = TRUE,
+                            upload.built = FALSE,
+                            local.dir = "qc/dm_all",
+                            registry = "dm_not_uploaded.csv",
                             aodn.user = "",
                             aodn.path = "/data/IMOS/AATAMS/ANIMAL_TRACKING_SATTAG_QC/dm/",
                             ...) {
@@ -164,6 +216,12 @@ imos_smru_dm_qc <- function(cid,
   if (!is.list(model.args) || (length(model.args) > 0 && is.null(names(model.args)))) {
     stop("`model.args` must be a named list, e.g. list(dist = 50).", call. = FALSE)
   }
+  for (a in c("build.meta", "upload.built")) {
+    v <- get(a)
+    if (!is.logical(v) || length(v) != 1 || is.na(v)) {
+      stop("`", a, "` must be TRUE or FALSE.", call. = FALSE)
+    }
+  }
 
   old_wd <- getwd()
   on.exit(setwd(old_wd), add = TRUE)
@@ -176,11 +234,7 @@ imos_smru_dm_qc <- function(cid,
   dir.create(file.path(wd, diag_dir), showWarnings = FALSE, recursive = TRUE)
   log_file <- file.path(wd, diag_dir, paste0(cid, "_dm_log.txt"))
   ## log file (labelled text) and console (labelled, coloured; see qc_messages.R)
-  note <- function(..., type = "progress") {
-    txt <- paste0(format(Sys.time(), "%Y-%m-%d %H:%M:%S %Z"), "  ", qc_text(type, ...))
-    cat(txt, "\n", file = log_file, append = TRUE, sep = "")
-    qc_msg(type, ...)
-  }
+  note <- dm_qc_logger(log_file)
 
   versions <- c(dm_qc_pkg_info("ArgosQC"), dm_qc_pkg_info("aniMotum"))
   cat("\n", strrep("=", 72), "\n", file = log_file, append = TRUE, sep = "")
@@ -199,8 +253,17 @@ imos_smru_dm_qc <- function(cid,
     }
   }
 
-  ## build metadata for deployments missing from the metadata file?
-  bm <- if (!is.null(build.meta)) isTRUE(build.meta) else isTRUE(conf$setup$build.meta)
+  ## build metadata for deployments missing from the metadata file? Building
+  ##  needs the SMRU server check. With the check switched off, the operator is
+  ##  asked what to do once the tag data show deployments missing from the
+  ##  metadata file (see below), and no metadata are built
+  server_check <- !isFALSE(as.logical(conf$setup$server.check))
+  ask_unlisted <- build.meta && !server_check
+  bm <- build.meta && server_check
+  if (upload.built) {
+    note("upload.built = TRUE: deployments not in the metadata file (built metadata, ",
+         "without animal measurements) will be included in the AODN upload", type = "review")
+  }
 
   ## metadata file
   mf <- meta.file
@@ -339,7 +402,7 @@ imos_smru_dm_qc <- function(cid,
   } else {
     new <- conf
     new$setup$diag.dir <- diag_dir
-    if (bm || !is.null(build.meta)) new$setup$build.meta <- bm
+    new$setup$build.meta <- bm
     if (!is.null(meta.file)) new$setup$meta.file <- meta.file
     if (!is.null(download)) new$harvest$download <- isTRUE(download)
     if (!is.null(dropIDs)) new$harvest$dropIDs <- dropIDs
@@ -449,11 +512,6 @@ imos_smru_dm_qc <- function(cid,
   ##  checked here before the track review, so the log records every reference
   ##  match, SMRU server value used and deployment excluded, and a server that
   ##  cannot be reached stops the run early
-  server_check <- !isFALSE(as.logical(new$setup$server.check))
-  if (!server_check && bm) {
-    stop("build.meta = TRUE needs the SMRU server check; set server.check to true ",
-         "or build.meta to false in the config file.", call. = FALSE)
-  }
   if (server_check) {
     note("Checking the deployment metadata against the tag data and the SMRU server")
   } else {
@@ -484,6 +542,35 @@ imos_smru_dm_qc <- function(cid,
   }
   nt <- attr(meta_b, "notes")
   for (i in seq_along(nt)) note(nt[[i]], type = names(nt)[i])
+
+  ## deployments with Argos locations in the tag data that will not be QC'd:
+  ##  not in the metadata file and no metadata built (build.meta = FALSE, or
+  ##  the SMRU server check switched off)
+  not_qcd <- setdiff(dm_qc_tag_refs(smru_b, cid), c(meta_b$device_id, drop_ids))
+  if (ask_unlisted && length(not_qcd) > 0) {
+    cat("\nThe SMRU server check is switched off (server.check = false), so no metadata can be ",
+        "built.\n", length(not_qcd), " deployment(s) in the tag data are not in the metadata ",
+        "file: ", paste(sort(not_qcd), collapse = ", "), "\n\n", sep = "")
+    if (!interactive()) {
+      stop("Deployments not in the metadata file, with the SMRU server check switched off: ",
+           "choose what to do in an interactive session.", call. = FALSE)
+    }
+    ans <- menu(c(paste0("QC only the deployments in the metadata file; record the others in ",
+                         "the registry as not QC'd"),
+                  "Stop"),
+                title = paste0("Deployments not in the metadata file for ", cid, ":"))
+    if (ans != 1) {
+      note("Stopped by the operator: deployments not in the metadata file, with the SMRU ",
+           "server check switched off", type = "stop")
+      return(invisible(NULL))
+    }
+    note("Operator chose to QC only the deployments in the metadata file (SMRU server check ",
+         "switched off)", type = "review")
+  }
+  if (length(not_qcd) > 0) {
+    note("Deployment(s) not in the metadata file, not QC'd: ",
+         paste(sort(not_qcd), collapse = ", "), type = "excluded")
+  }
   note(nrow(meta_b), " deployment(s) of ", cid, " will be QC'd: ",
        paste(sort(meta_b$device_id), collapse = ", "), type = "done")
   if (bm) {
@@ -508,10 +595,14 @@ imos_smru_dm_qc <- function(cid,
           "the nearest known site within 50 km; the config meta site within 50 km.\n\n", sep = "")
       print(show, row.names = FALSE, right = FALSE)
       cat("\n")
+      cat("These deployments have no animal measurements. Their QC output is saved in ",
+          local.dir, if (upload.built) " and uploaded to AODN (upload.built = TRUE).\n"
+          else " only: they are not uploaded to AODN.\n", sep = "")
+      cat("If a deployment is in the metadata file under a misspelt SMRU_Ref, stop and correct ",
+          "the metadata file, so its measurements are kept.\n\n", sep = "")
       if (any(is.na(rv$release_site))) {
         cat("Deployments marked '-' have no known release site within 50 km. Add them to the ",
-            "metadata file, or add the site to the site lookup table, before uploading.\n\n",
-            sep = "")
+            "metadata file, or add the site to the site lookup table.\n\n", sep = "")
       }
       rec <- file.path(wd, diag_dir, paste0(cid, "_built_metadata.csv"))
       write_csv(rv, rec, na = "")
@@ -651,6 +742,7 @@ imos_smru_dm_qc <- function(cid,
 
   ## ---- QC ----
   note("smru_qc() started")
+  qc_started <- Sys.time()
   ## the .mdb file was downloaded above if required; the QC uses that copy
   qc <- tryCatch(smru_qc(wd = wd, config = config_path, download = FALSE),
                  error = function(e) {
@@ -659,59 +751,143 @@ imos_smru_dm_qc <- function(cid,
                  })
   setwd(wd)
   note("smru_qc() completed", type = "done")
+  ## the smru_qc() results identify the deployments to upload
+  if (!is.list(qc) || is.null(qc$meta)) {
+    stop("smru_qc() returned no results: set \"return.R\": true in the config setup block.",
+         call. = FALSE)
+  }
 
-  ## ---- zip the output files ----
+  ## ---- full QC output, saved locally ----
+  ##  smru_qc() wrote every QC'd deployment to output.dir. The full set is
+  ##  copied to local.dir, after removing the campaign's files of any earlier
+  ##  run (so no table from an earlier run is kept)
   fin <- read_json(config_path, simplifyVector = TRUE)
   out_dir <- file.path(wd, fin$setup$output.dir)
+  all_dir <- resolve(local.dir)
+  if (identical(normalizePath(all_dir, mustWork = FALSE), normalizePath(out_dir, mustWork = FALSE))) {
+    stop("`local.dir` must not be the config output.dir (", fin$setup$output.dir, ").", call. = FALSE)
+  }
+  dir.create(all_dir, showWarnings = FALSE, recursive = TRUE)
+  out_pattern <- paste0("_", cid, "_dm\\.csv$")
+  unlink(list.files(all_dir, pattern = out_pattern, full.names = TRUE))
+  qc_files <- list.files(out_dir, pattern = out_pattern, full.names = TRUE)
+  if (!all(file.copy(qc_files, all_dir, overwrite = TRUE))) {
+    stop("Could not copy the QC output files to ", all_dir, call. = FALSE)
+  }
+  note("Full QC output saved: ", all_dir, "\n", paste0("  ", basename(qc_files), collapse = "\n"),
+       type = "done")
+
+  ## ---- AODN output: deployments in the metadata file only ----
+  ##  deployments with built metadata (not in the metadata file, so without
+  ##  animal measurements) are removed by writing the tables again from the
+  ##  smru_qc() results, with those deployments added to dropIDs. Every table
+  ##  writer applies dropIDs, so the remaining rows are written exactly as in
+  ##  the full output
+  built_ids <- as.character(attr(meta_b, "built")$device_id)
+  built_ids <- intersect(built_ids, qc$meta$device_id)
+  not_uploaded <- if (upload.built) character(0) else built_ids
+  upload_ids <- setdiff(qc$meta$device_id, c(not_uploaded, drop_ids))
+  if (length(not_uploaded) > 0) {
+    if (is.null(qc$smru_ssm) || is.null(qc$fit2)) {
+      stop("The smru_qc() results are needed to write the AODN output: set \"return.R\": true ",
+           "in the config setup block.", call. = FALSE)
+    }
+    unlink(qc_files)
+    if (length(upload_ids) > 0) {
+      smru_write_csv(smru_ssm = qc$smru_ssm,
+                     fit = qc$fit2,
+                     what = if (isTRUE(as.logical(fin$model$reroute))) "r" else "p",
+                     meta = qc$meta,
+                     program = fin$setup$program,
+                     proj = fin$model$proj,
+                     path = out_dir,
+                     dropIDs = unique(c(qc$dropIDs, drop_ids, not_uploaded)),
+                     suffix = "_dm")
+    }
+    note(length(not_uploaded), " deployment(s) not in the metadata file, saved in ", all_dir,
+         " only (not uploaded to AODN): ", paste(sort(not_uploaded), collapse = ", "),
+         type = "excluded")
+  } else if (length(built_ids) > 0) {
+    note(length(built_ids), " deployment(s) not in the metadata file will be uploaded to AODN ",
+         "(upload.built = TRUE): ", paste(sort(built_ids), collapse = ", "), type = "review")
+  }
+
+  ## ---- registry of deployments not uploaded to AODN ----
+  registry_path <- resolve(registry)
+  dm_qc_registry(file = registry_path,
+                 cid = cid,
+                 meta = qc$meta,
+                 built = not_uploaded,
+                 not_qcd = not_qcd,
+                 dropped = drop_ids,
+                 drop_file = drop_file,
+                 local.dir = local.dir)
+  n_reg <- length(unique(c(not_uploaded, not_qcd, drop_ids)))
+  note("Registry updated: ", registry_path, " (", n_reg, " deployment(s) of ", cid,
+       " not uploaded)", type = "done")
+
+  ## ---- zip the AODN output files ----
   zip_file <- file.path(out_dir, paste0(cid, "_dm.zip"))
   ## remove the previous zip file, so no file from an earlier run is kept in it
   if (file.exists(zip_file)) file.remove(zip_file)
-  push_2_aodn(cids = cid, path = out_dir, nopush = TRUE, suffix = "_dm")
-  system(paste0("zip -d ", shQuote(zip_file), " __MACOSX/\\*"),
-         ignore.stdout = TRUE, ignore.stderr = TRUE)
-  if (!file.exists(zip_file)) stop("Zip file not written: ", zip_file, call. = FALSE)
-  zipped <- unzip(zip_file, list = TRUE)$Name
-  note("Zip file written: ", zip_file, "\n", paste0("  ", zipped, collapse = "\n"), type = "done")
-
-  ## ---- upload to AODN ----
-  uploaded <- FALSE
-  if (upload) {
-    if (!interactive()) {
-      note("Upload skipped: the upload must be confirmed in an interactive session", type = "stop")
-    } else {
-      ans <- menu(c(paste0("Upload ", basename(zip_file), " to AODN (", aodn.path, ")"),
-                    "Do not upload"),
-                  title = paste0("Upload the DM QC files for ", cid, "?"))
-      if (ans != 1) {
-        note("Upload declined by the operator", type = "stop")
-      } else {
-        if (!nzchar(aodn.user)) aodn.user <- trimws(readline("AODN sftp username: "))
-        if (!nzchar(aodn.user)) {
-          note("Upload skipped: no AODN sftp username given", type = "stop")
-        } else {
-          host <- paste0(aodn.user, "@sftp.aodn.org.au")
-          batch_file <- tempfile(fileext = ".sftp")
-          on.exit(unlink(batch_file), add = TRUE)
-          writeLines(c(paste("cd", aodn.path),
-                       paste("put", shQuote(zip_file)),
-                       "quit"),
-                     batch_file)
-          ## the SSH key passphrase is supplied by the SSH agent (macOS Keychain)
-          response <- system2("sftp", args = c("-v", "-b", batch_file, host),
-                              stdout = TRUE, stderr = TRUE)
-          cat(response, sep = "\n")
-          status <- attr(response, "status")
-          if (!is.null(status)) {
-            note("AODN sftp upload FAILED (status ", status, ")", type = "stop")
-            stop("AODN sftp upload FAILED for ", cid, " (status ", status, ")", call. = FALSE)
-          }
-          uploaded <- TRUE
-          note("Uploaded ", basename(zip_file), " to ", aodn.path, type = "done")
-        }
-      }
-    }
+  if (length(upload_ids) == 0) {
+    zip_file <- NULL
+    note("No deployment of ", cid, " to upload to AODN: no zip file written", type = "review")
   } else {
-    note("Upload not requested (upload = FALSE)")
+    push_2_aodn(cids = cid, path = out_dir, nopush = TRUE, suffix = "_dm")
+    system(paste0("zip -d ", shQuote(zip_file), " __MACOSX/\\*"),
+           ignore.stdout = TRUE, ignore.stderr = TRUE)
+    if (!file.exists(zip_file)) stop("Zip file not written: ", zip_file, call. = FALSE)
+    zipped <- unzip(zip_file, list = TRUE)$Name
+    note("Zip file written: ", zip_file, "\n", paste0("  ", zipped, collapse = "\n"), type = "done")
+
+    ## check that no deployment that should not be uploaded is in the zip file
+    blocked <- dm_qc_zip_check(zip_file, c(not_uploaded, drop_ids))
+    if (length(blocked) > 0) {
+      file.remove(zip_file)
+      note("Zip file check FAILED: deployment(s) that must not be uploaded are in the zip file: ",
+           paste(blocked, collapse = ", "), ". Zip file removed.", type = "stop")
+      stop("Zip file check failed for ", cid, ": ", paste(blocked, collapse = ", "),
+           call. = FALSE)
+    }
+    note("Zip file checked: only deployments to upload (", length(upload_ids), ")", type = "done")
+  }
+
+  ## ---- run record, read by dm_upload() ----
+  ##  the zip file (with its MD5 checksum) and the map and coverage plots of
+  ##  this run, so dm_upload() can check that the plots reviewed are those of
+  ##  the QC in the zip file
+  rel <- function(p) {
+    pre <- paste0(wd, "/")
+    ifelse(startsWith(p, pre), substring(p, nchar(pre) + 1), p)
+  }
+  run <- list(cid = cid,
+              qc_started = format(qc_started, "%Y-%m-%d %H:%M:%S", tz = "UTC"),
+              zip = if (is.null(zip_file)) NULL else rel(zip_file),
+              zip_md5 = if (is.null(zip_file)) NULL else dm_qc_md5(zip_file),
+              map = rel(qc_map_file(resolve(fin$setup$maps.dir), cid = cid, QCmode = "dm")),
+              coverage = rel(file.path(resolve(fin$setup$diag.dir),
+                                       paste0(c("lat", "lon"), "_coverage_", cid, ".jpg"))),
+              upload = sort(upload_ids),
+              not_uploaded = sort(unique(c(not_uploaded, drop_ids))),
+              registry = registry_path,
+              local.dir = all_dir,
+              uploaded = NULL)
+  dm_qc_write_run(run, dm_qc_run_file(wd, cid))
+
+  ## ---- review and upload to AODN (see dm_upload()) ----
+  uploaded <- FALSE
+  upload_call <- paste0("dm_upload(cid = \"", cid, "\", wd = \"", wd, "\")")
+  if (is.null(zip_file)) {
+    note("Nothing to upload")
+  } else if (!upload) {
+    note("Upload not requested (upload = FALSE). To review the map and coverage plots and ",
+         "upload: ", upload_call)
+  } else if (!interactive()) {
+    note("Upload skipped: the upload must be confirmed in an interactive session. To review ",
+         "and upload: ", upload_call, type = "stop")
+  } else {
+    uploaded <- dm_upload(cid = cid, wd = wd, aodn.user = aodn.user, aodn.path = aodn.path)
   }
 
   note("imos_smru_dm_qc() completed for ", cid, type = "done")
@@ -719,7 +895,10 @@ imos_smru_dm_qc <- function(cid,
   invisible(list(config = config_path,
                  trimIDs = if (is.null(fin$harvest$trimIDs) || all(is.na(fin$harvest$trimIDs))) NULL
                            else resolve(fin$harvest$trimIDs),
+                 local.dir = all_dir,
                  zip = zip_file,
+                 not_uploaded = sort(unique(c(not_uploaded, not_qcd, drop_ids))),
+                 registry = registry_path,
                  uploaded = uploaded,
                  qc = qc))
 }
@@ -847,6 +1026,92 @@ dm_qc_pkg_info <- function(pkg) {
     if (is.list(d) && !is.null(d$RemoteSha)) sha <- paste0("installed, commit ", substr(d$RemoteSha, 1, 7))
   }
   paste0(pkg, " ", v, if (!is.na(sha)) paste0(" (", sha, ")"))
+}
+
+## the campaign's deployments with Argos locations in the tag data (as in
+##  smru_meta_dm())
+dm_qc_tag_refs <- function(smru, cid) {
+  refs <- unique(as.character(smru$diag$ref[!is.na(smru$diag$lat)]))
+  refs[smru_cid(refs) %in% cid]
+}
+
+## update the registry of deployments not uploaded to AODN: one .csv file for
+##  all DM QC'd campaigns. The campaign's rows are replaced, so a repeated run
+##  leaves one set of rows per campaign
+##  built: QC'd deployments not in the metadata file, not uploaded
+##  not_qcd: deployments not in the metadata file and not QC'd
+##  dropped: deployments in the dropIDs file (not QC'd)
+dm_qc_registry <- function(file, cid, meta, built = character(0), not_qcd = character(0),
+                           dropped = character(0), drop_file = NULL,
+                           local.dir = "qc/dm_all", run_time = Sys.time(),
+                           version = tryCatch(as.character(utils::packageVersion("ArgosQC")),
+                                              error = function(e) NA_character_)) {
+  cols <- c("cid", "ref", "reason", "qc_output", "ptt", "body", "device_wmo_ref",
+            "tag_type", "species", "release_site", "release_date", "dm_qc_run",
+            "argosqc_version")
+  rows <- function(ref, reason, qc_output) {
+    n <- length(ref)
+    out <- as.data.frame(matrix(NA_character_, nrow = n, ncol = length(cols),
+                                dimnames = list(NULL, cols)), stringsAsFactors = FALSE)
+    if (n == 0) return(out)
+    out$cid <- cid
+    out$ref <- ref
+    out$reason <- reason
+    out$qc_output <- qc_output
+    out
+  }
+  ## a deployment is listed once: dropIDs, then not QC'd, then QC'd
+  dropped <- unique(as.character(dropped))
+  not_qcd <- setdiff(unique(as.character(not_qcd)), dropped)
+  built <- setdiff(unique(as.character(built)), c(dropped, not_qcd))
+  drop_reason <- if (is.null(drop_file)) "dropIDs file; not QC'd" else
+    paste0("dropIDs file (", drop_file, "); not QC'd")
+  new <- rbind(rows(built, "not in IMOS metadata file; QC'd, not uploaded", local.dir),
+               rows(not_qcd, "not in IMOS metadata file; not QC'd", NA_character_),
+               rows(dropped, drop_reason, NA_character_))
+  ## identifiers and built metadata of the QC'd deployments
+  if (length(built) > 0 && !is.null(meta)) {
+    i <- match(new$ref, as.character(meta$device_id))
+    for (v in intersect(cols[5:11], names(meta))) {
+      x <- meta[[v]][i]
+      new[[v]] <- ifelse(is.na(i), NA_character_, as.character(x))
+    }
+  }
+  new$dm_qc_run <- rep(format(run_time, "%Y-%m-%d %H:%M:%S", tz = "UTC"), nrow(new))
+  new$argosqc_version <- rep(version, nrow(new))
+
+  old <- if (file.exists(file)) {
+    read_csv(file, col_types = cols(.default = col_character()), progress = FALSE)
+  } else NULL
+  if (!is.null(old)) {
+    old <- as.data.frame(old, stringsAsFactors = FALSE)
+    for (v in setdiff(cols, names(old))) old[[v]] <- NA_character_
+    old <- old[old$cid != cid, cols, drop = FALSE]
+  }
+  out <- rbind(old, new)
+  out <- out[order(out$cid, out$ref), , drop = FALSE]
+  dir.create(dirname(file), showWarnings = FALSE, recursive = TRUE)
+  write_csv(out, file, na = "")
+  invisible(out)
+}
+
+## the deployments in a zip file of QC output .csv files that are in `refs`.
+##  Reads the ref or device_id column of every .csv file in the zip file
+dm_qc_zip_check <- function(zip_file, refs) {
+  refs <- unique(as.character(refs))
+  if (length(refs) == 0) return(character(0))
+  tmp <- tempfile("zipcheck_")
+  dir.create(tmp)
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+  files <- unzip(zip_file, exdir = tmp)
+  files <- files[grepl("\\.csv$", files)]
+  found <- unlist(lapply(files, function(f) {
+    d <- suppressWarnings(suppressMessages(
+      read_csv(f, col_types = cols(.default = col_character()),
+               col_select = dplyr::any_of(c("ref", "device_id")), progress = FALSE)))
+    unlist(d, use.names = FALSE)
+  }))
+  sort(intersect(refs, unique(found)))
 }
 
 ## open a file with the system's default application

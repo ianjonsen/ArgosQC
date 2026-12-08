@@ -18,7 +18,7 @@ multi_filter(
 
 \item{vmax}{for prefilter}
 
-\item{model}{\code{aniMotum} model ("rw" orr "crw)}
+\item{model}{\code{aniMotum} SSM: "rw", "crw" or "ou"}
 
 \item{ts}{\code{foieGrsa} time.step}
 
