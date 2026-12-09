@@ -79,7 +79,7 @@ test_that("zip file check finds deployments that must not be uploaded", {
   expect_equal(dm_qc_zip_check(zf, character(0)), character(0))
 })
 
-test_that("animal metadata: sex, age class or any measurement counts", {
+test_that("metadata flags: WMO ID, and sex, age class or any measurement", {
   dir <- withr::local_tempdir()
   f <- file.path(dir, "IMOS_ATF-SATTAG_Location-QC_metadata_ct999_dm.csv")
   readr::write_csv(data.frame(
@@ -88,15 +88,30 @@ test_that("animal metadata: sex, age class or any measurement counts", {
     age_class = c(NA, "adult", NA, NA, NA),
     length = c(NA, NA, 2.3, NA, NA),
     estimated_mass = c(NA, NA, NA, 300, NA),
-    actual_mass = c(NA, NA, NA, NA, NA)), f, na = "NA")
-  a <- dm_qc_animal_metadata(f)
+    actual_mass = c(NA, NA, NA, NA, NA),
+    device_wmo_ref = c("Q1", NA, "Q3", " ", "Q5")), f, na = "NA")
+  a <- dm_qc_meta_flags(f)
   expect_equal(a$device_id, c("ct999-001-24", "ct999-002-24", "ct999-003-24", "ct999-004-24",
                               "ct999-005-24"))
   expect_equal(a$has_animal_metadata, c(TRUE, TRUE, TRUE, TRUE, FALSE))
+  expect_equal(a$has_wmo, c(TRUE, FALSE, TRUE, FALSE, TRUE))
   ## no table: no deployments
-  expect_equal(nrow(dm_qc_animal_metadata(file.path(dir, "absent.csv"))), 0)
+  expect_equal(nrow(dm_qc_meta_flags(file.path(dir, "absent.csv"))), 0)
   ## a campaign with none of these at all
   readr::write_csv(data.frame(device_id = c("ct998-001-24", "ct998-002-24"), sex = NA, age_class = NA,
                               length = NA, estimated_mass = NA, actual_mass = NA), f, na = "NA")
-  expect_false(any(dm_qc_animal_metadata(f)$has_animal_metadata))
+  expect_false(any(dm_qc_meta_flags(f)$has_animal_metadata))
+})
+
+test_that("registry records deployments with no WMO ID", {
+  dir <- withr::local_tempdir()
+  f <- file.path(dir, "dm_not_uploaded.csv")
+  dm_qc_registry(file = f, cid = "ct999", meta = test_meta(), no_wmo = "ct999-002-24",
+                 blocked = c("ct999-002-24", "ct999-003-24"), dropped = "ct999-004-24")
+  reg <- readr::read_csv(f, col_types = readr::cols(.default = readr::col_character()),
+                         progress = FALSE)
+  expect_equal(reg$ref, c("ct999-002-24", "ct999-003-24", "ct999-004-24"))
+  expect_equal(reg$reason[reg$ref == "ct999-002-24"], "no WMO ID; QC'd, not uploaded")
+  expect_equal(reg$qc_output[reg$ref == "ct999-002-24"], "qc/dm_all")
+  expect_match(reg$reason[reg$ref == "ct999-003-24"], "no sex, age class")
 })

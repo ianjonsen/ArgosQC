@@ -1,5 +1,7 @@
 # ArgosQC 0.10-2.9012
 
+* `imos_smru_dm_qc()`: deployments with no WMO ID in the AODN metadata table (SMRU server value, or the metadata file value where the server has none) are QC'd but not uploaded to AODN. Their QC output is kept in `local.dir`, and they are recorded in the registry ("no WMO ID; QC'd, not uploaded"). The AODN output is written again without them, and the zip file check stops the run if any is in the zip file. The upload rule for sex, age class and animal measurements applies to the deployments with a WMO ID. The run record lists the deployments with no WMO ID.
+
 * Fixed: in the IMOS AODN metadata table, the age class `juvenile` (correctly spelt) and `weaner` from the IMOS metadata file were written as NA. All IMOS age classes (`juv`, `juvenille`, `juvenile`, `subadult`, `adult`, `weaner`) are now kept, by the new internal `qc_age_class()`. Juveniles are still written as `juvenille`, the AODN spelling. Campaigns already uploaded with juveniles (ct134, ct148, ct149, ct78, ct78d, ft24) need re-uploading to restore 64 age classes.
 
 # ArgosQC 0.10-2.9011

@@ -135,8 +135,9 @@ PDF;
 \item runs \code{\link[=smru_qc]{smru_qc()}} on every deployment in the campaign .mdb file, except
 those in the dropIDs file;
 \item saves the full QC output to \code{local.dir};
-\item zips the AODN output of every QC'd deployment, unless no deployment has
-sex, age class, length, estimated mass or actual mass (upload blocked);
+\item zips the AODN output of every QC'd deployment with a WMO ID, unless none
+of them has sex, age class, length, estimated mass or actual mass
+(upload blocked);
 \item records the deployments that are not uploaded in the \code{registry} file;
 \item with \code{upload = TRUE}, calls \code{\link[=dm_upload]{dm_upload()}}, which opens the map and
 coverage plots for review and uploads the zip file to AODN by sftp, after
@@ -151,21 +152,24 @@ the IMOS metadata file keep every field of their metadata file entry
 ID and tag type are replaced by SMRU data server values where they differ.
 Deployments not in the metadata file are QC'd with metadata built from
 external sources (see \code{build.meta}), which cannot supply sex, age class or
-animal measurements. All QC'd deployments are uploaded to AODN, whether
-their metadata come from the metadata file or were built.
+animal measurements. All QC'd deployments with a WMO ID are uploaded to
+AODN, whether their metadata come from the metadata file or were built.
+Deployments with no WMO ID (SMRU server value, or metadata file value where
+the server has none) are QC'd but not uploaded: their QC output is kept in
+\code{local.dir}, and they are recorded in \code{registry}.
 
 Campaigns not uploaded. The upload is blocked only when no deployment of the
-campaign has any of sex, age class, length, estimated mass or actual mass in
-the AODN metadata table. Then no zip file is written, and every deployment
+campaign with a WMO ID has any of sex, age class, length, estimated mass or
+actual mass in the AODN metadata table. Then no zip file is written, and every deployment
 is recorded in \code{registry}. Otherwise, the deployments with none of these are
 listed for review before the upload. Before upload, the zip file is checked:
 the run stops, and the zip file is removed, if it holds any deployment that
-should not be uploaded (a dropIDs deployment).
+should not be uploaded (a dropIDs deployment, or one with no WMO ID).
 
 Registry. \code{registry} is one .csv file for all DM QC'd campaigns, with one
-row for each deployment not uploaded to AODN, and the reason: QC'd, in a
-campaign with no sex, age class or animal measurements; not in the metadata
-file and not QC'd; or in the dropIDs file (not QC'd). Each run replaces the
+row for each deployment not uploaded to AODN, and the reason: no WMO ID
+(QC'd); QC'd, in a campaign with no sex, age class or animal measurements;
+not in the metadata file and not QC'd; or in the dropIDs file (not QC'd). Each run replaces the
 campaign's rows, so a deployment leaves the registry when its campaign is
 run again and it is uploaded.
 
