@@ -115,3 +115,9 @@ test_that("registry records deployments with no WMO ID", {
   expect_equal(reg$qc_output[reg$ref == "ct999-002-24"], "qc/dm_all")
   expect_match(reg$reason[reg$ref == "ct999-003-24"], "no sex, age class")
 })
+
+test_that("WMO IDs are required except for tu116, tu117 and tu120", {
+  req <- formals(imos_smru_dm_qc)$require.wmo
+  for (cid in c("tu116", "tu117", "tu120")) expect_false(eval(req, list(cid = cid)))
+  for (cid in c("tu123", "tu126", "ct96", "wd04")) expect_true(eval(req, list(cid = cid)))
+})

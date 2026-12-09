@@ -29,7 +29,8 @@
 ##' AODN, whether their metadata come from the metadata file or were built.
 ##' Deployments with no WMO ID (SMRU server value, or metadata file value where
 ##' the server has none) are QC'd but not uploaded: their QC output is kept in
-##' `local.dir`, and they are recorded in `registry`.
+##' `local.dir`, and they are recorded in `registry`. The exceptions are the
+##' turtle campaigns tu116, tu117 and tu120 (see `require.wmo`).
 ##'
 ##' Campaigns not uploaded. The upload is blocked only when no deployment of the
 ##' campaign with a WMO ID has any of sex, age class, length, estimated mass or
@@ -155,6 +156,10 @@
 ##' @param registry the .csv file of deployments not uploaded to AODN, for all
 ##'   DM QC'd campaigns (relative to `wd`, or a path). Default:
 ##'   `"dm_not_uploaded.csv"`
+##' @param require.wmo logical; upload only the deployments with a WMO ID
+##'   (`TRUE`). The default is `TRUE` for every campaign except tu116, tu117 and
+##'   tu120, the turtle campaigns accepted by AODN without WMO IDs. With
+##'   `FALSE`, deployments with no WMO ID are uploaded too
 ##' @param aodn.user the AODN sftp username. If blank, it is asked for at
 ##'   upload time
 ##' @param aodn.path the AODN sftp directory for DM QC files
@@ -206,6 +211,7 @@ imos_smru_dm_qc <- function(cid,
                             upload = TRUE,
                             local.dir = "qc/dm_all",
                             registry = "dm_not_uploaded.csv",
+                            require.wmo = !cid %in% c("tu116", "tu117", "tu120"),
                             aodn.user = "",
                             aodn.path = "/data/IMOS/AATAMS/ANIMAL_TRACKING_SATTAG_QC/dm/",
                             ...) {
@@ -223,7 +229,7 @@ imos_smru_dm_qc <- function(cid,
   if (!is.list(model.args) || (length(model.args) > 0 && is.null(names(model.args)))) {
     stop("`model.args` must be a named list, e.g. list(dist = 50).", call. = FALSE)
   }
-  for (a in c("build.meta")) {
+  for (a in c("build.meta", "require.wmo")) {
     v <- get(a)
     if (!is.logical(v) || length(v) != 1 || is.na(v)) {
       stop("`", a, "` must be TRUE or FALSE.", call. = FALSE)
@@ -792,6 +798,13 @@ imos_smru_dm_qc <- function(cid,
   meta_out <- list.files(out_dir, pattern = paste0("_metadata_", cid, "_dm\\.csv$"),
                          full.names = TRUE)
   flags <- dm_qc_meta_flags(meta_out)
+  if (!require.wmo) {
+    if (any(!flags$has_wmo)) {
+      note("WMO ID not required for ", cid, " (require.wmo = FALSE): ", sum(!flags$has_wmo),
+           " deployment(s) with no WMO ID will be uploaded", type = "review")
+    }
+    flags$has_wmo <- TRUE
+  }
   no_wmo <- sort(flags$device_id[!flags$has_wmo])
   flags <- flags[flags$has_wmo, , drop = FALSE]
   upload_ids <- sort(flags$device_id)

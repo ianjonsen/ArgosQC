@@ -24,6 +24,7 @@ imos_smru_dm_qc(
   upload = TRUE,
   local.dir = "qc/dm_all",
   registry = "dm_not_uploaded.csv",
+  require.wmo = !cid \%in\% c("tu116", "tu117", "tu120"),
   aodn.user = "",
   aodn.path = "/data/IMOS/AATAMS/ANIMAL_TRACKING_SATTAG_QC/dm/",
   ...
@@ -110,6 +111,11 @@ every QC'd deployment. Default: \code{"qc/dm_all"}}
 DM QC'd campaigns (relative to \code{wd}, or a path). Default:
 \code{"dm_not_uploaded.csv"}}
 
+\item{require.wmo}{logical; upload only the deployments with a WMO ID
+(\code{TRUE}). The default is \code{TRUE} for every campaign except tu116, tu117 and
+tu120, the turtle campaigns accepted by AODN without WMO IDs. With
+\code{FALSE}, deployments with no WMO ID are uploaded too}
+
 \item{aodn.user}{the AODN sftp username. If blank, it is asked for at
 upload time}
 
@@ -156,7 +162,8 @@ animal measurements. All QC'd deployments with a WMO ID are uploaded to
 AODN, whether their metadata come from the metadata file or were built.
 Deployments with no WMO ID (SMRU server value, or metadata file value where
 the server has none) are QC'd but not uploaded: their QC output is kept in
-\code{local.dir}, and they are recorded in \code{registry}.
+\code{local.dir}, and they are recorded in \code{registry}. The exceptions are the
+turtle campaigns tu116, tu117 and tu120 (see \code{require.wmo}).
 
 Campaigns not uploaded. The upload is blocked only when no deployment of the
 campaign with a WMO ID has any of sex, age class, length, estimated mass or
