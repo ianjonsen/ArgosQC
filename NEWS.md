@@ -1,3 +1,7 @@
+# ArgosQC 0.10-2.9014
+
+* `imos_smru_dm_qc()`: AODN does not accept a missing release site. A built deployment with no known release site within 50 km now takes the campaign's release site, where the campaign has exactly one (metadata file rows and built rows), and its site source in the built metadata review says so. Where the campaign has no release site at all, or several, the run stops before the QC and asks the operator to add the release site to the metadata file (see the internal `dm_fill_release_site()`). As a final check, the run also stops before the zip file is written if any deployment to upload has no release site.
+
 # ArgosQC 0.10-2.9012
 
 * `imos_smru_dm_qc()`: deployments with no WMO ID in the AODN metadata table (SMRU server value, or the metadata file value where the server has none) are QC'd but not uploaded to AODN. Their QC output is kept in `local.dir`, and they are recorded in the registry ("no WMO ID; QC'd, not uploaded"). The AODN output is written again without them, and the zip file check stops the run if any is in the zip file. The upload rule for sex, age class and animal measurements applies to the deployments with a WMO ID. The run record lists the deployments with no WMO ID. The turtle campaigns tu116, tu117 and tu120, accepted by AODN without WMO IDs, are exempt: the new `require.wmo` argument defaults to `FALSE` for them and `TRUE` for every other campaign.

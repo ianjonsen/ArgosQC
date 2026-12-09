@@ -331,6 +331,8 @@ smru_meta_dm <- function(meta,
                stringsAsFactors = FALSE)
   })
   review <- do.call(rbind, review)
+  ## built deployments with no release site (AODN does not accept one)
+  review <- dm_fill_release_site(review, campaign_sites = meta$release_site, cid = cid)
 
   ## new rows with the same columns and classes as the metadata file rows
   built <- meta[rep(NA_integer_, nrow(review)), , drop = FALSE]
@@ -365,4 +367,34 @@ smru_meta_dm <- function(meta,
   attr(out, "built") <- review
   attr(out, "notes") <- notes
   out
+}
+
+
+## Built deployments with no release site (no known site within the distance
+##  limit). AODN does not accept a missing release site, so:
+##  1) where the campaign has exactly one release site (metadata file rows and
+##     built rows with a site), the missing sites are set to it;
+##  2) otherwise (no release site at all, or several), the run stops, and the
+##     operator adds the release sites to the metadata file.
+dm_fill_release_site <- function(review, campaign_sites, cid) {
+  nosite <- is.na(review$release_site) | !nzchar(trimws(review$release_site))
+  if (!any(nosite)) return(review)
+  sites <- unique(stats::na.omit(trimws(c(campaign_sites, review$release_site[!nosite]))))
+  sites <- sites[nzchar(sites)]
+  ids <- paste(review$device_id[nosite], collapse = ", ")
+  if (length(sites) == 1) {
+    review$release_site[nosite] <- sites
+    review$site_source[nosite] <- paste0("campaign release site (", sites,
+                                         "): no known site within the distance limit")
+    return(review)
+  }
+  if (length(sites) == 0) {
+    stop("No release site for any deployment of ", cid, ", and AODN does not accept a ",
+         "missing release site. Add the release site (Location) of these deployments to the ",
+         "metadata file, then run again: ", ids, call. = FALSE)
+  }
+  stop("No known release site for ", sum(nosite), " deployment(s) of ", cid, ", which has ",
+       "several release sites (", paste(sort(sites), collapse = "; "), "). AODN does not ",
+       "accept a missing release site. Add the release site (Location) of these deployments ",
+       "to the metadata file, then run again: ", ids, call. = FALSE)
 }

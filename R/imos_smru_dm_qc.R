@@ -27,6 +27,11 @@
 ##' external sources (see `build.meta`), which cannot supply sex, age class or
 ##' animal measurements. All QC'd deployments with a WMO ID are uploaded to
 ##' AODN, whether their metadata come from the metadata file or were built.
+##' Every deployment uploaded needs a release site, which AODN requires. A built
+##' deployment with no known site within 50 km takes the campaign's release
+##' site where the campaign has exactly one. Otherwise the run stops, before the
+##' QC, and the operator adds the release site to the metadata file.
+##'
 ##' Deployments with no WMO ID (SMRU server value, or metadata file value where
 ##' the server has none) are QC'd but not uploaded: their QC output is kept in
 ##' `local.dir`, and they are recorded in `registry`. The exceptions are the
@@ -808,6 +813,14 @@ imos_smru_dm_qc <- function(cid,
   no_wmo <- sort(flags$device_id[!flags$has_wmo])
   flags <- flags[flags$has_wmo, , drop = FALSE]
   upload_ids <- sort(flags$device_id)
+  no_site <- sort(flags$device_id[!flags$has_release_site])
+  if (length(no_site) > 0) {
+    note("Stopped: no release site for ", paste(no_site, collapse = ", "),
+         ". AODN does not accept a missing release site.", type = "stop")
+    stop("No release site for ", length(no_site), " deployment(s) of ", cid, " to upload: ",
+         paste(no_site, collapse = ", "), ". Add their release site (Location) to the ",
+         "metadata file, then run again.", call. = FALSE)
+  }
   no_animal <- sort(flags$device_id[!flags$has_animal_metadata])
   campaign_blocked <- length(upload_ids) > 0 && length(no_animal) == length(upload_ids)
   blocked_ids <- character(0)
@@ -1152,13 +1165,13 @@ dm_qc_registry <- function(file, cid, meta, no_wmo = character(0), blocked = cha
 }
 
 ## for each deployment in the AODN metadata table: whether it has a WMO ID
-##  (device_wmo_ref), and whether it has any of sex, age class, length,
-##  estimated mass or actual mass (a value that is neither NA nor blank).
-##  Returns a data.frame with device_id, has_wmo and has_animal_metadata; no
-##  rows if the table is missing
+##  (device_wmo_ref), whether it has any of sex, age class, length, estimated
+##  mass or actual mass, and whether it has a release site (a value that is
+##  neither NA nor blank). Returns a data.frame with device_id, has_wmo,
+##  has_animal_metadata and has_release_site; no rows if the table is missing
 dm_qc_meta_flags <- function(file) {
   empty <- data.frame(device_id = character(0), has_wmo = logical(0),
-                      has_animal_metadata = logical(0))
+                      has_animal_metadata = logical(0), has_release_site = logical(0))
   if (length(file) != 1 || !file.exists(file)) return(empty)
   d <- read_csv(file, col_types = cols(.default = col_character()), progress = FALSE)
   if (!"device_id" %in% names(d) || nrow(d) == 0) return(empty)
@@ -1167,8 +1180,9 @@ dm_qc_meta_flags <- function(file) {
   has <- if (length(vars) == 0) rep(FALSE, nrow(d)) else
     apply(as.matrix(d[vars]), 1, function(x) any(filled(x)))
   wmo <- if ("device_wmo_ref" %in% names(d)) filled(d$device_wmo_ref) else rep(FALSE, nrow(d))
+  site <- if ("release_site" %in% names(d)) filled(d$release_site) else rep(FALSE, nrow(d))
   data.frame(device_id = d$device_id, has_wmo = as.logical(wmo),
-             has_animal_metadata = as.logical(has))
+             has_animal_metadata = as.logical(has), has_release_site = as.logical(site))
 }
 
 ## the deployments in a zip file of QC output .csv files that are in `refs`.

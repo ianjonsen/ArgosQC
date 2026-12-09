@@ -160,6 +160,11 @@ Deployments not in the metadata file are QC'd with metadata built from
 external sources (see \code{build.meta}), which cannot supply sex, age class or
 animal measurements. All QC'd deployments with a WMO ID are uploaded to
 AODN, whether their metadata come from the metadata file or were built.
+Every deployment uploaded needs a release site, which AODN requires. A built
+deployment with no known site within 50 km takes the campaign's release
+site where the campaign has exactly one. Otherwise the run stops, before the
+QC, and the operator adds the release site to the metadata file.
+
 Deployments with no WMO ID (SMRU server value, or metadata file value where
 the server has none) are QC'd but not uploaded: their QC output is kept in
 \code{local.dir}, and they are recorded in \code{registry}. The exceptions are the

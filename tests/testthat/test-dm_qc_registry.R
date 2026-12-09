@@ -89,12 +89,14 @@ test_that("metadata flags: WMO ID, and sex, age class or any measurement", {
     length = c(NA, NA, 2.3, NA, NA),
     estimated_mass = c(NA, NA, NA, 300, NA),
     actual_mass = c(NA, NA, NA, NA, NA),
-    device_wmo_ref = c("Q1", NA, "Q3", " ", "Q5")), f, na = "NA")
+    device_wmo_ref = c("Q1", NA, "Q3", " ", "Q5"),
+    release_site = c("Iles Kerguelen", "Iles Kerguelen", NA, "Davis", "Davis")), f, na = "NA")
   a <- dm_qc_meta_flags(f)
   expect_equal(a$device_id, c("ct999-001-24", "ct999-002-24", "ct999-003-24", "ct999-004-24",
                               "ct999-005-24"))
   expect_equal(a$has_animal_metadata, c(TRUE, TRUE, TRUE, TRUE, FALSE))
   expect_equal(a$has_wmo, c(TRUE, FALSE, TRUE, FALSE, TRUE))
+  expect_equal(a$has_release_site, c(TRUE, TRUE, FALSE, TRUE, TRUE))
   ## no table: no deployments
   expect_equal(nrow(dm_qc_meta_flags(file.path(dir, "absent.csv"))), 0)
   ## a campaign with none of these at all
@@ -120,4 +122,28 @@ test_that("WMO IDs are required except for tu116, tu117 and tu120", {
   req <- formals(imos_smru_dm_qc)$require.wmo
   for (cid in c("tu116", "tu117", "tu120")) expect_false(eval(req, list(cid = cid)))
   for (cid in c("tu123", "tu126", "ct96", "wd04")) expect_true(eval(req, list(cid = cid)))
+})
+
+test_that("built deployments with no release site take the campaign's one site, or stop", {
+  review <- data.frame(device_id = c("ct999-001-24", "ct999-002-24", "ct999-003-24"),
+                       release_site = c("Iles Kerguelen", NA, NA),
+                       site_source = c("nearest known site", "REVIEW", "REVIEW"))
+  ## one site in the campaign: filled
+  r <- dm_fill_release_site(review, campaign_sites = c("Iles Kerguelen", "Iles Kerguelen"),
+                            cid = "ct999")
+  expect_equal(r$release_site, rep("Iles Kerguelen", 3))
+  expect_match(r$site_source[2], "campaign release site")
+  ## the single site may come from built rows only
+  r <- dm_fill_release_site(review, campaign_sites = character(0), cid = "ct999")
+  expect_equal(r$release_site, rep("Iles Kerguelen", 3))
+  ## no site at all: stop
+  review$release_site[1] <- NA
+  expect_error(dm_fill_release_site(review, campaign_sites = NA_character_, cid = "ct999"),
+               "No release site for any deployment")
+  ## several sites: stop
+  expect_error(dm_fill_release_site(review, campaign_sites = c("Seal Bay", "Nuyts Reef"),
+                                    cid = "ct999"), "several release sites")
+  ## nothing missing: unchanged
+  ok <- data.frame(device_id = "a", release_site = "Davis", site_source = "x")
+  expect_identical(dm_fill_release_site(ok, "Casey", "ct999"), ok)
 })
