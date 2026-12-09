@@ -17,7 +17,7 @@ test_that("registry lists each deployment once, with its reason", {
   dir <- withr::local_tempdir()
   f <- file.path(dir, "dm_not_uploaded.csv")
   out <- dm_qc_registry(file = f, cid = "ct999", meta = test_meta(),
-                        built = c("ct999-002-24", "ct999-004-24"),
+                        blocked = c("ct999-002-24", "ct999-004-24"),
                         not_qcd = "ct999-005-24",
                         dropped = c("ct999-004-24", "ct999-006-24"),
                         drop_file = "ct999_dropIDs.csv",
@@ -27,7 +27,7 @@ test_that("registry lists each deployment once, with its reason", {
                          progress = FALSE)
   expect_equal(reg$ref, c("ct999-002-24", "ct999-004-24", "ct999-005-24", "ct999-006-24"))
   expect_equal(reg$reason[reg$ref == "ct999-002-24"],
-               "not in IMOS metadata file; QC'd, not uploaded")
+               "QC'd; campaign has no sex, age class or animal measurements; not uploaded")
   expect_equal(reg$reason[reg$ref == "ct999-004-24"],
                "dropIDs file (ct999_dropIDs.csv); not QC'd")
   expect_equal(reg$reason[reg$ref == "ct999-005-24"], "not in IMOS metadata file; not QC'd")
@@ -45,9 +45,9 @@ test_that("a repeated run replaces only that campaign's rows", {
   f <- file.path(dir, "dm_not_uploaded.csv")
   dm_qc_registry(file = f, cid = "ct998", meta = NULL, dropped = "ct998-001-23")
   dm_qc_registry(file = f, cid = "ct999", meta = test_meta(),
-                 built = c("ct999-001-24", "ct999-002-24"))
-  ## ct999-001-24 has since been added to the metadata file
-  dm_qc_registry(file = f, cid = "ct999", meta = test_meta(), built = "ct999-002-24")
+                 blocked = c("ct999-001-24", "ct999-002-24"))
+  ## ct999-001-24 is no longer blocked
+  dm_qc_registry(file = f, cid = "ct999", meta = test_meta(), blocked = "ct999-002-24")
   reg <- readr::read_csv(f, col_types = readr::cols(.default = readr::col_character()),
                          progress = FALSE)
   expect_equal(reg$cid, c("ct998", "ct999"))
@@ -57,7 +57,7 @@ test_that("a repeated run replaces only that campaign's rows", {
 test_that("a campaign with nothing to record removes its earlier rows", {
   dir <- withr::local_tempdir()
   f <- file.path(dir, "dm_not_uploaded.csv")
-  dm_qc_registry(file = f, cid = "ct999", meta = test_meta(), built = "ct999-002-24")
+  dm_qc_registry(file = f, cid = "ct999", meta = test_meta(), blocked = "ct999-002-24")
   dm_qc_registry(file = f, cid = "ct999", meta = test_meta())
   reg <- readr::read_csv(f, col_types = readr::cols(.default = readr::col_character()),
                          progress = FALSE)
@@ -77,4 +77,26 @@ test_that("zip file check finds deployments that must not be uploaded", {
                c("ct999-002-24", "ct999-003-24"))
   expect_equal(dm_qc_zip_check(zf, "ct999-009-24"), character(0))
   expect_equal(dm_qc_zip_check(zf, character(0)), character(0))
+})
+
+test_that("animal metadata: sex, age class or any measurement counts", {
+  dir <- withr::local_tempdir()
+  f <- file.path(dir, "IMOS_ATF-SATTAG_Location-QC_metadata_ct999_dm.csv")
+  readr::write_csv(data.frame(
+    device_id = c("ct999-001-24", "ct999-002-24", "ct999-003-24", "ct999-004-24", "ct999-005-24"),
+    sex = c("f", NA, NA, NA, NA),
+    age_class = c(NA, "adult", NA, NA, NA),
+    length = c(NA, NA, 2.3, NA, NA),
+    estimated_mass = c(NA, NA, NA, 300, NA),
+    actual_mass = c(NA, NA, NA, NA, NA)), f, na = "NA")
+  a <- dm_qc_animal_metadata(f)
+  expect_equal(a$device_id, c("ct999-001-24", "ct999-002-24", "ct999-003-24", "ct999-004-24",
+                              "ct999-005-24"))
+  expect_equal(a$has_animal_metadata, c(TRUE, TRUE, TRUE, TRUE, FALSE))
+  ## no table: no deployments
+  expect_equal(nrow(dm_qc_animal_metadata(file.path(dir, "absent.csv"))), 0)
+  ## a campaign with none of these at all
+  readr::write_csv(data.frame(device_id = c("ct998-001-24", "ct998-002-24"), sex = NA, age_class = NA,
+                              length = NA, estimated_mass = NA, actual_mass = NA), f, na = "NA")
+  expect_false(any(dm_qc_animal_metadata(f)$has_animal_metadata))
 })

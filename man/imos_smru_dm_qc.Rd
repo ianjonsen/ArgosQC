@@ -22,7 +22,6 @@ imos_smru_dm_qc(
   download = NULL,
   review = TRUE,
   upload = TRUE,
-  upload.built = FALSE,
   local.dir = "qc/dm_all",
   registry = "dm_not_uploaded.csv",
   aodn.user = "",
@@ -104,10 +103,6 @@ per run, so the trim review and the QC use the same data}
 once the QC is done. The upload always needs confirmation in an
 interactive session. With \code{FALSE}, call \code{\link[=dm_upload]{dm_upload()}} later}
 
-\item{upload.built}{logical (default \code{FALSE}); include deployments that are
-not in the metadata file (built metadata, without animal measurements) in
-the AODN upload. Set \code{TRUE} only with AODN's approval}
-
 \item{local.dir}{the directory, relative to \code{wd}, for the full QC output of
 every QC'd deployment. Default: \code{"qc/dm_all"}}
 
@@ -140,8 +135,8 @@ PDF;
 \item runs \code{\link[=smru_qc]{smru_qc()}} on every deployment in the campaign .mdb file, except
 those in the dropIDs file;
 \item saves the full QC output to \code{local.dir};
-\item writes the AODN output, with only the deployments in the IMOS metadata
-file, and zips it;
+\item zips the AODN output of every QC'd deployment, unless no deployment has
+sex, age class, length, estimated mass or actual mass (upload blocked);
 \item records the deployments that are not uploaded in the \code{registry} file;
 \item with \code{upload = TRUE}, calls \code{\link[=dm_upload]{dm_upload()}}, which opens the map and
 coverage plots for review and uploads the zip file to AODN by sftp, after
@@ -155,17 +150,24 @@ the IMOS metadata file keep every field of their metadata file entry
 (animal measurements, release date, time and position); only ptt, body, WMO
 ID and tag type are replaced by SMRU data server values where they differ.
 Deployments not in the metadata file are QC'd with metadata built from
-external sources (see \code{build.meta}), which cannot supply animal
-measurements. Their QC output is saved in \code{local.dir} only, and they are not
-uploaded to AODN unless \code{upload.built = TRUE}. Before upload, the zip file
-is checked: the run stops, and the zip file is removed, if it holds any
-deployment that should not be uploaded.
+external sources (see \code{build.meta}), which cannot supply sex, age class or
+animal measurements. All QC'd deployments are uploaded to AODN, whether
+their metadata come from the metadata file or were built.
+
+Campaigns not uploaded. The upload is blocked only when no deployment of the
+campaign has any of sex, age class, length, estimated mass or actual mass in
+the AODN metadata table. Then no zip file is written, and every deployment
+is recorded in \code{registry}. Otherwise, the deployments with none of these are
+listed for review before the upload. Before upload, the zip file is checked:
+the run stops, and the zip file is removed, if it holds any deployment that
+should not be uploaded (a dropIDs deployment).
 
 Registry. \code{registry} is one .csv file for all DM QC'd campaigns, with one
-row for each deployment not uploaded to AODN, and the reason: not in the
-metadata file (QC'd, or not QC'd), or in the dropIDs file (not QC'd). Each
-run replaces the campaign's rows, so a deployment added to the metadata file
-leaves the registry when its campaign is run again.
+row for each deployment not uploaded to AODN, and the reason: QC'd, in a
+campaign with no sex, age class or animal measurements; not in the metadata
+file and not QC'd; or in the dropIDs file (not QC'd). Each run replaces the
+campaign's rows, so a deployment leaves the registry when its campaign is
+run again and it is uploaded.
 
 Config file. If \code{config} exists, it is read and these settings are applied:
 \code{"QCmode": "dm"}; \code{"diag.dir": "qc/diag"}; for Weddell seals,

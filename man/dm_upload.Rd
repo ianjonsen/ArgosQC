@@ -41,7 +41,8 @@ with \code{upload = FALSE}.
 The run record. \code{\link[=imos_smru_dm_qc]{imos_smru_dm_qc()}} writes \verb{qc/diag/<cid>_dm_run.json}
 after it has written and checked the zip file. It records the start of the
 QC, the zip file and its MD5 checksum, the map and coverage plots, the
-deployments to upload and those not uploaded. Before anything is opened or
+deployments to upload and those not uploaded, and those with no sex, age
+class or animal measurements. Before anything is opened or
 uploaded, \code{dm_upload()} checks that:
 \enumerate{
 \item the zip file is unchanged since the run (same MD5 checksum);
@@ -51,8 +52,11 @@ so the plots reviewed are those of the QC in the zip file;
 If any check fails, it stops: run \code{\link[=imos_smru_dm_qc]{imos_smru_dm_qc()}} again.
 }
 
-The map and coverage plots show every QC'd deployment, including those not
-uploaded; these are listed before the upload question.
+Before the upload question, \code{dm_upload()} lists the deployments to upload,
+those among them with no sex, age class, length, estimated mass or actual
+mass, and the campaign's deployments in \code{registry} (not uploaded). A
+campaign whose upload \code{\link[=imos_smru_dm_qc]{imos_smru_dm_qc()}} blocked, because none of its
+deployments has any of these, has no zip file: \code{dm_upload()} says so.
 
 The upload needs an interactive session. Its outcome is written to
 \verb{qc/diag/<cid>_dm_log.txt}, and the upload time to the run record.

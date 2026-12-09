@@ -1084,12 +1084,7 @@ smru_write_meta <- function(meta,
       mutate(state_country = ifelse(is.na(state_country), "Unknown", state_country))
 
     meta <- meta |>
-      mutate(age_class = case_when(
-        age_class == "juv" ~ "juvenile",
-        age_class == "juvenille" ~ "juvenile",
-        age_class == "subadult" ~ "subadult",
-        age_class == "adult" ~ "adult"
-      ))
+      mutate(age_class = qc_age_class(age_class))
 
     ## check metadata schema compliance to AODN standard
     meta <- meta |>
@@ -1377,4 +1372,20 @@ smru_write_summary <- function(smru_ssm,
   }
 
   return(ssummary)
+}
+
+
+## Standardise IMOS metadata age classes for the AODN metadata table (internal).
+##  "juv", "juvenille" and "juvenile" become "juvenile" (written as
+##  "juvenille", the AODN spelling, after the schema check), and "subadult",
+##  "adult" and "weaner" are kept. Any other value, and NA, becomes NA.
+qc_age_class <- function(x) {
+  x <- trimws(as.character(x))
+  dplyr::case_when(
+    x %in% c("juv", "juvenille", "juvenile") ~ "juvenile",
+    x == "subadult" ~ "subadult",
+    x == "adult" ~ "adult",
+    x == "weaner" ~ "weaner",
+    .default = NA_character_
+  )
 }

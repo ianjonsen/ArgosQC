@@ -1,3 +1,15 @@
+# ArgosQC 0.10-2.9012
+
+* Fixed: in the IMOS AODN metadata table, the age class `juvenile` (correctly spelt) and `weaner` from the IMOS metadata file were written as NA. All IMOS age classes (`juv`, `juvenille`, `juvenile`, `subadult`, `adult`, `weaner`) are now kept, by the new internal `qc_age_class()`. Juveniles are still written as `juvenille`, the AODN spelling. Campaigns already uploaded with juveniles (ct134, ct148, ct149, ct78, ct78d, ft24) need re-uploading to restore 64 age classes.
+
+# ArgosQC 0.10-2.9011
+
+* `imos_smru_dm_qc()` now uploads every QC'd deployment to AODN, whether its metadata come from the IMOS metadata file or were built from the SMRU data server. A campaign's upload is blocked only when none of its deployments has any of sex, age class, length, estimated mass or actual mass in the AODN metadata table: then no zip file is written, and its deployments are recorded in the registry. Otherwise, the deployments with none of these are listed in the log and by `dm_upload()` before the upload. The `upload.built` argument and the rewrite of the AODN output without built deployments are removed.
+
+* The registry reasons are now: QC'd in a campaign with no sex, age class or animal measurements (not uploaded); not in the IMOS metadata file and not QC'd; or in the dropIDs file (not QC'd).
+
+* The run record read by `dm_upload()` now holds whether the upload was blocked and the deployments with no sex, age class or animal measurements.
+
 # ArgosQC 0.10-2.9006
 
 * New `dm_upload()`: opens the map and latitude and longitude coverage plots of a delayed-mode QC run for review, lists the deployments to be uploaded and those not uploaded (with their registry reasons), and uploads the zip file to AODN by sftp after the operator confirms. `imos_smru_dm_qc()` calls it when `upload = TRUE`; with `upload = FALSE`, run it later. It reads the run record `qc/diag/<cid>_dm_run.json`, written by `imos_smru_dm_qc()`, and stops unless the zip file is unchanged since the run (MD5 checksum) and the map and coverage plots were written during that run.

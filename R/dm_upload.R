@@ -11,7 +11,8 @@
 ##' The run record. [imos_smru_dm_qc()] writes `qc/diag/<cid>_dm_run.json`
 ##' after it has written and checked the zip file. It records the start of the
 ##' QC, the zip file and its MD5 checksum, the map and coverage plots, the
-##' deployments to upload and those not uploaded. Before anything is opened or
+##' deployments to upload and those not uploaded, and those with no sex, age
+##' class or animal measurements. Before anything is opened or
 ##' uploaded, `dm_upload()` checks that:
 ##' 1) the zip file is unchanged since the run (same MD5 checksum);
 ##' 2) the map and both coverage plots exist and were written during the run,
@@ -19,8 +20,11 @@
 ##' 3) the zip file holds no deployment that must not be uploaded.
 ##' If any check fails, it stops: run [imos_smru_dm_qc()] again.
 ##'
-##' The map and coverage plots show every QC'd deployment, including those not
-##' uploaded; these are listed before the upload question.
+##' Before the upload question, `dm_upload()` lists the deployments to upload,
+##' those among them with no sex, age class, length, estimated mass or actual
+##' mass, and the campaign's deployments in `registry` (not uploaded). A
+##' campaign whose upload [imos_smru_dm_qc()] blocked, because none of its
+##' deployments has any of these, has no zip file: `dm_upload()` says so.
 ##'
 ##' The upload needs an interactive session. Its outcome is written to
 ##' `qc/diag/<cid>_dm_log.txt`, and the upload time to the run record.
@@ -68,11 +72,16 @@ dm_upload <- function(cid,
          call. = FALSE)
   }
   run <- read_json(run_file, simplifyVector = TRUE)
-  for (v in c("upload", "not_uploaded", "coverage")) run[[v]] <- as.character(unlist(run[[v]]))
+  for (v in c("upload", "not_uploaded", "coverage", "no_animal_metadata")) {
+    run[[v]] <- as.character(unlist(run[[v]]))
+  }
   note <- dm_qc_logger(file.path(wd, "qc/diag", paste0(cid, "_dm_log.txt")))
 
   if (is.null(run$zip) || all(is.na(run$zip))) {
-    note("dm_upload(): no deployment of ", cid, " to upload to AODN (no zip file)", type = "review")
+    note("dm_upload(): nothing to upload for ", cid,
+         if (isTRUE(run$blocked)) paste0(": upload blocked, as no deployment has sex, age ",
+                                         "class, length, estimated mass or actual mass")
+         else " (no zip file)", type = "review")
     return(invisible(FALSE))
   }
 
@@ -102,6 +111,10 @@ dm_upload <- function(cid,
       "\n\n", sep = "")
   cat(length(run$upload), " deployment(s) to upload: ", paste(sort(run$upload), collapse = ", "),
       "\n", sep = "")
+  if (length(run$no_animal_metadata) > 0) {
+    cat(length(run$no_animal_metadata), " of them with no sex, age class, length, estimated mass ",
+        "or actual mass: ", paste(run$no_animal_metadata, collapse = ", "), "\n", sep = "")
+  }
   reg <- if (!is.null(run$registry) && file.exists(run$registry)) {
     read_csv(run$registry, col_types = cols(.default = col_character()), progress = FALSE)
   } else NULL
