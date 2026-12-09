@@ -23,8 +23,7 @@
 ##' Before the upload question, `dm_upload()` lists the deployments to upload,
 ##' those among them with no sex, age class, length, estimated mass or actual
 ##' mass, and the campaign's deployments in `registry` (not uploaded). A
-##' campaign whose upload [imos_smru_dm_qc()] blocked, because none of its
-##' deployments has any of these, has no zip file: `dm_upload()` says so.
+##' campaign with nothing to upload has no zip file: `dm_upload()` says so.
 ##'
 ##' The upload needs an interactive session. Its outcome is written to
 ##' `qc/diag/<cid>_dm_log.txt`, and the upload time to the run record.
@@ -78,10 +77,7 @@ dm_upload <- function(cid,
   note <- dm_qc_logger(file.path(wd, "qc/diag", paste0(cid, "_dm_log.txt")))
 
   if (is.null(run$zip) || all(is.na(run$zip))) {
-    note("dm_upload(): nothing to upload for ", cid,
-         if (isTRUE(run$blocked)) paste0(": upload blocked, as no deployment has sex, age ",
-                                         "class, length, estimated mass or actual mass")
-         else " (no zip file)", type = "review")
+    note("dm_upload(): nothing to upload for ", cid, " (no zip file)", type = "review")
     return(invisible(FALSE))
   }
 

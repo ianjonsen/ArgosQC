@@ -31,7 +31,6 @@ dm_test_run <- function(dir, cid = "ct999") {
               coverage = plots[2:3],
               upload = c("ct999-001-24", "ct999-003-24"),
               not_uploaded = "ct999-002-24",
-              blocked = FALSE,
               no_animal_metadata = "ct999-003-24",
               registry = file.path(dir, "dm_not_uploaded.csv"),
               local.dir = file.path(dir, "qc/dm_all"),
@@ -84,9 +83,9 @@ test_that("dm_upload() stops without a run record and does nothing without a zip
   dir <- withr::local_tempdir()
   expect_error(dm_upload("ct998", dir, open = FALSE), "Run imos_smru_dm_qc\\(\\) first")
   dir.create(file.path(dir, "qc/diag"), recursive = TRUE)
-  dm_qc_write_run(list(cid = "ct998", qc_started = "2026-12-08 12:00:00", zip = NULL,
-                       blocked = TRUE), dm_qc_run_file(dir, "ct998"))
+  dm_qc_write_run(list(cid = "ct998", qc_started = "2026-12-08 12:00:00", zip = NULL),
+                  dm_qc_run_file(dir, "ct998"))
   expect_false(suppressMessages(dm_upload("ct998", dir, open = FALSE)))
   log <- readLines(file.path(dir, "qc/diag/ct998_dm_log.txt"))
-  expect_true(any(grepl("upload blocked", log)))
+  expect_true(any(grepl("nothing to upload", log)))
 })

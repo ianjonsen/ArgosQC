@@ -9,9 +9,7 @@
 ##' 4) runs [smru_qc()] on every deployment in the campaign .mdb file, except
 ##'    those in the dropIDs file;
 ##' 5) saves the full QC output to `local.dir`;
-##' 6) zips the AODN output of every QC'd deployment with a WMO ID, unless none
-##'    of them has sex, age class, length, estimated mass or actual mass
-##'    (upload blocked);
+##' 6) zips the AODN output of every QC'd deployment with a WMO ID;
 ##' 7) records the deployments that are not uploaded in the `registry` file;
 ##' 8) with `upload = TRUE`, calls [dm_upload()], which opens the map and
 ##'    coverage plots for review and uploads the zip file to AODN by sftp, after
@@ -37,18 +35,16 @@
 ##' `local.dir`, and they are recorded in `registry`. The exceptions are the
 ##' turtle campaigns tu116, tu117 and tu120 (see `require.wmo`).
 ##'
-##' Campaigns not uploaded. The upload is blocked only when no deployment of the
-##' campaign with a WMO ID has any of sex, age class, length, estimated mass or
-##' actual mass in the AODN metadata table. Then no zip file is written, and every deployment
-##' is recorded in `registry`. Otherwise, the deployments with none of these are
-##' listed for review before the upload. Before upload, the zip file is checked:
+##' Deployments with none of sex, age class, length, estimated mass or actual
+##' mass are uploaded, and listed for review before the upload. Before upload,
+##' the zip file is checked:
 ##' the run stops, and the zip file is removed, if it holds any deployment that
 ##' should not be uploaded (a dropIDs deployment, or one with no WMO ID).
 ##'
 ##' Registry. `registry` is one .csv file for all DM QC'd campaigns, with one
 ##' row for each deployment not uploaded to AODN, and the reason: no WMO ID
-##' (QC'd); QC'd, in a campaign with no sex, age class or animal measurements;
-##' not in the metadata file and not QC'd; or in the dropIDs file (not QC'd). Each run replaces the
+##' (QC'd); not in the metadata file and not QC'd; or in the dropIDs file (not
+##' QC'd). Each run replaces the
 ##' campaign's rows, so a deployment leaves the registry when its campaign is
 ##' run again and it is uploaded.
 ##'
@@ -796,9 +792,9 @@ imos_smru_dm_qc <- function(cid,
   ##  1) deployments with no WMO ID are not uploaded: their QC output is kept in
   ##     local.dir only;
   ##  2) of the rest, every deployment is uploaded, whether its metadata come
-  ##     from the metadata file or were built, unless none of them has any of
-  ##     sex, age class, length, estimated mass or actual mass: then the
-  ##     campaign's upload is blocked
+  ##     from the metadata file or were built. Each must have a release site,
+  ##     or the run stops. Deployments with none of sex, age class, length,
+  ##     estimated mass or actual mass are listed, but uploaded
   built_ids <- intersect(as.character(attr(meta_b, "built")$device_id), qc$meta$device_id)
   meta_out <- list.files(out_dir, pattern = paste0("_metadata_", cid, "_dm\\.csv$"),
                          full.names = TRUE)
@@ -822,19 +818,11 @@ imos_smru_dm_qc <- function(cid,
          "metadata file, then run again.", call. = FALSE)
   }
   no_animal <- sort(flags$device_id[!flags$has_animal_metadata])
-  campaign_blocked <- length(upload_ids) > 0 && length(no_animal) == length(upload_ids)
-  blocked_ids <- character(0)
   if (length(no_wmo) > 0) {
     note(length(no_wmo), " deployment(s) with no WMO ID, saved in ", all_dir,
          " only (not uploaded to AODN): ", paste(no_wmo, collapse = ", "), type = "excluded")
   }
-  if (campaign_blocked) {
-    blocked_ids <- upload_ids
-    upload_ids <- character(0)
-    note("Upload blocked: no deployment of ", cid, " with a WMO ID has sex, age class, ",
-         "length, estimated mass or actual mass in its metadata. QC output saved in ",
-         all_dir, " only.", type = "stop")
-  } else if (length(upload_ids) > 0) {
+  if (length(upload_ids) > 0) {
     built_up <- intersect(built_ids, upload_ids)
     if (length(built_up) > 0) {
       note(length(built_up), " deployment(s) not in the metadata file (built metadata) ",
@@ -846,7 +834,7 @@ imos_smru_dm_qc <- function(cid,
            paste(no_animal, collapse = ", "), type = "review")
     }
   }
-  not_uploaded <- sort(unique(c(no_wmo, blocked_ids)))
+  not_uploaded <- no_wmo
 
   ## AODN output without the deployments with no WMO ID: the tables are written
   ##  again from the smru_qc() results, with those deployments added to
@@ -875,7 +863,6 @@ imos_smru_dm_qc <- function(cid,
                  cid = cid,
                  meta = qc$meta,
                  no_wmo = no_wmo,
-                 blocked = blocked_ids,
                  not_qcd = not_qcd,
                  dropped = drop_ids,
                  drop_file = drop_file,
@@ -890,8 +877,7 @@ imos_smru_dm_qc <- function(cid,
   if (file.exists(zip_file)) file.remove(zip_file)
   if (length(upload_ids) == 0) {
     zip_file <- NULL
-    note(if (campaign_blocked) "Upload blocked (no sex, age class or animal measurements)"
-         else paste0("No deployment of ", cid, " to upload to AODN (none with a WMO ID)"),
+    note(paste0("No deployment of ", cid, " to upload to AODN (none with a WMO ID)"),
          ": no zip file written", type = "review")
   } else {
     push_2_aodn(cids = cid, path = out_dir, nopush = TRUE, suffix = "_dm")
@@ -930,7 +916,6 @@ imos_smru_dm_qc <- function(cid,
                                        paste0(c("lat", "lon"), "_coverage_", cid, ".jpg"))),
               upload = sort(upload_ids),
               not_uploaded = sort(unique(c(not_uploaded, drop_ids))),
-              blocked = campaign_blocked,
               no_wmo = no_wmo,
               no_animal_metadata = no_animal,
               registry = registry_path,
@@ -1102,12 +1087,9 @@ dm_qc_tag_refs <- function(smru, cid) {
 ##  all DM QC'd campaigns. The campaign's rows are replaced, so a repeated run
 ##  leaves one set of rows per campaign
 ##  no_wmo: QC'd deployments with no WMO ID, not uploaded
-##  blocked: QC'd deployments of a campaign whose upload is blocked (no sex,
-##    age class or animal measurements for any deployment)
 ##  not_qcd: deployments not in the metadata file and not QC'd
 ##  dropped: deployments in the dropIDs file (not QC'd)
-dm_qc_registry <- function(file, cid, meta, no_wmo = character(0), blocked = character(0),
-                           not_qcd = character(0),
+dm_qc_registry <- function(file, cid, meta, no_wmo = character(0), not_qcd = character(0),
                            dropped = character(0), drop_file = NULL,
                            local.dir = "qc/dm_all", run_time = Sys.time(),
                            version = tryCatch(as.character(utils::packageVersion("ArgosQC")),
@@ -1126,20 +1108,17 @@ dm_qc_registry <- function(file, cid, meta, no_wmo = character(0), blocked = cha
     out$qc_output <- qc_output
     out
   }
-  ## a deployment is listed once: dropIDs, then not QC'd, then no WMO ID, then blocked
+  ## a deployment is listed once: dropIDs, then not QC'd, then no WMO ID
   dropped <- unique(as.character(dropped))
   not_qcd <- setdiff(unique(as.character(not_qcd)), dropped)
   no_wmo <- setdiff(unique(as.character(no_wmo)), c(dropped, not_qcd))
-  blocked <- setdiff(unique(as.character(blocked)), c(dropped, not_qcd, no_wmo))
   drop_reason <- if (is.null(drop_file)) "dropIDs file; not QC'd" else
     paste0("dropIDs file (", drop_file, "); not QC'd")
   new <- rbind(rows(no_wmo, "no WMO ID; QC'd, not uploaded", local.dir),
-               rows(blocked, "QC'd; campaign has no sex, age class or animal measurements; not uploaded",
-                    local.dir),
                rows(not_qcd, "not in IMOS metadata file; not QC'd", NA_character_),
                rows(dropped, drop_reason, NA_character_))
   ## identifiers and built metadata of the QC'd deployments
-  if (length(c(no_wmo, blocked)) > 0 && !is.null(meta)) {
+  if (length(no_wmo) > 0 && !is.null(meta)) {
     i <- match(new$ref, as.character(meta$device_id))
     for (v in intersect(cols[5:11], names(meta))) {
       x <- meta[[v]][i]

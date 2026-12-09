@@ -17,7 +17,7 @@ test_that("registry lists each deployment once, with its reason", {
   dir <- withr::local_tempdir()
   f <- file.path(dir, "dm_not_uploaded.csv")
   out <- dm_qc_registry(file = f, cid = "ct999", meta = test_meta(),
-                        blocked = c("ct999-002-24", "ct999-004-24"),
+                        no_wmo = c("ct999-002-24", "ct999-004-24"),
                         not_qcd = "ct999-005-24",
                         dropped = c("ct999-004-24", "ct999-006-24"),
                         drop_file = "ct999_dropIDs.csv",
@@ -26,8 +26,7 @@ test_that("registry lists each deployment once, with its reason", {
   reg <- readr::read_csv(f, col_types = readr::cols(.default = readr::col_character()),
                          progress = FALSE)
   expect_equal(reg$ref, c("ct999-002-24", "ct999-004-24", "ct999-005-24", "ct999-006-24"))
-  expect_equal(reg$reason[reg$ref == "ct999-002-24"],
-               "QC'd; campaign has no sex, age class or animal measurements; not uploaded")
+  expect_equal(reg$reason[reg$ref == "ct999-002-24"], "no WMO ID; QC'd, not uploaded")
   expect_equal(reg$reason[reg$ref == "ct999-004-24"],
                "dropIDs file (ct999_dropIDs.csv); not QC'd")
   expect_equal(reg$reason[reg$ref == "ct999-005-24"], "not in IMOS metadata file; not QC'd")
@@ -45,9 +44,9 @@ test_that("a repeated run replaces only that campaign's rows", {
   f <- file.path(dir, "dm_not_uploaded.csv")
   dm_qc_registry(file = f, cid = "ct998", meta = NULL, dropped = "ct998-001-23")
   dm_qc_registry(file = f, cid = "ct999", meta = test_meta(),
-                 blocked = c("ct999-001-24", "ct999-002-24"))
-  ## ct999-001-24 is no longer blocked
-  dm_qc_registry(file = f, cid = "ct999", meta = test_meta(), blocked = "ct999-002-24")
+                 no_wmo = c("ct999-001-24", "ct999-002-24"))
+  ## ct999-001-24 now has a WMO ID
+  dm_qc_registry(file = f, cid = "ct999", meta = test_meta(), no_wmo = "ct999-002-24")
   reg <- readr::read_csv(f, col_types = readr::cols(.default = readr::col_character()),
                          progress = FALSE)
   expect_equal(reg$cid, c("ct998", "ct999"))
@@ -57,7 +56,7 @@ test_that("a repeated run replaces only that campaign's rows", {
 test_that("a campaign with nothing to record removes its earlier rows", {
   dir <- withr::local_tempdir()
   f <- file.path(dir, "dm_not_uploaded.csv")
-  dm_qc_registry(file = f, cid = "ct999", meta = test_meta(), blocked = "ct999-002-24")
+  dm_qc_registry(file = f, cid = "ct999", meta = test_meta(), no_wmo = "ct999-002-24")
   dm_qc_registry(file = f, cid = "ct999", meta = test_meta())
   reg <- readr::read_csv(f, col_types = readr::cols(.default = readr::col_character()),
                          progress = FALSE)
@@ -109,13 +108,13 @@ test_that("registry records deployments with no WMO ID", {
   dir <- withr::local_tempdir()
   f <- file.path(dir, "dm_not_uploaded.csv")
   dm_qc_registry(file = f, cid = "ct999", meta = test_meta(), no_wmo = "ct999-002-24",
-                 blocked = c("ct999-002-24", "ct999-003-24"), dropped = "ct999-004-24")
+                 dropped = "ct999-004-24")
   reg <- readr::read_csv(f, col_types = readr::cols(.default = readr::col_character()),
                          progress = FALSE)
-  expect_equal(reg$ref, c("ct999-002-24", "ct999-003-24", "ct999-004-24"))
+  expect_equal(reg$ref, c("ct999-002-24", "ct999-004-24"))
   expect_equal(reg$reason[reg$ref == "ct999-002-24"], "no WMO ID; QC'd, not uploaded")
   expect_equal(reg$qc_output[reg$ref == "ct999-002-24"], "qc/dm_all")
-  expect_match(reg$reason[reg$ref == "ct999-003-24"], "no sex, age class")
+  expect_equal(reg$ptt[reg$ref == "ct999-002-24"], "2")
 })
 
 test_that("WMO IDs are required except for tu116, tu117 and tu120", {

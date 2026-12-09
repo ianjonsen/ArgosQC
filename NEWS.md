@@ -1,3 +1,7 @@
+# ArgosQC 0.10-2.9015
+
+* `imos_smru_dm_qc()`: the upload is no longer blocked when no deployment has sex, age class, length, estimated mass or actual mass. Only two rules hold deployments back from AODN: no WMO ID (except tu116, tu117 and tu120; see `require.wmo`), and no release site (the run stops). Deployments with none of sex, age class, length, estimated mass or actual mass are uploaded, and still listed in the log and by `dm_upload()` for review. The registry no longer has the "campaign has no sex, age class or animal measurements" reason, and the run record no longer has `blocked`.
+
 # ArgosQC 0.10-2.9014
 
 * `imos_smru_dm_qc()`: AODN does not accept a missing release site. A built deployment with no known release site within 50 km now takes the campaign's release site, where the campaign has exactly one (metadata file rows and built rows), and its site source in the built metadata review says so. Where the campaign has no release site at all, or several, the run stops before the QC and asks the operator to add the release site to the metadata file (see the internal `dm_fill_release_site()`). As a final check, the run also stops before the zip file is written if any deployment to upload has no release site.

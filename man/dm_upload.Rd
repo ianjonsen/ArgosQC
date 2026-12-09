@@ -55,8 +55,7 @@ If any check fails, it stops: run \code{\link[=imos_smru_dm_qc]{imos_smru_dm_qc(
 Before the upload question, \code{dm_upload()} lists the deployments to upload,
 those among them with no sex, age class, length, estimated mass or actual
 mass, and the campaign's deployments in \code{registry} (not uploaded). A
-campaign whose upload \code{\link[=imos_smru_dm_qc]{imos_smru_dm_qc()}} blocked, because none of its
-deployments has any of these, has no zip file: \code{dm_upload()} says so.
+campaign with nothing to upload has no zip file: \code{dm_upload()} says so.
 
 The upload needs an interactive session. Its outcome is written to
 \verb{qc/diag/<cid>_dm_log.txt}, and the upload time to the run record.

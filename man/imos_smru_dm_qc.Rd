@@ -141,9 +141,7 @@ PDF;
 \item runs \code{\link[=smru_qc]{smru_qc()}} on every deployment in the campaign .mdb file, except
 those in the dropIDs file;
 \item saves the full QC output to \code{local.dir};
-\item zips the AODN output of every QC'd deployment with a WMO ID, unless none
-of them has sex, age class, length, estimated mass or actual mass
-(upload blocked);
+\item zips the AODN output of every QC'd deployment with a WMO ID;
 \item records the deployments that are not uploaded in the \code{registry} file;
 \item with \code{upload = TRUE}, calls \code{\link[=dm_upload]{dm_upload()}}, which opens the map and
 coverage plots for review and uploads the zip file to AODN by sftp, after
@@ -170,18 +168,16 @@ the server has none) are QC'd but not uploaded: their QC output is kept in
 \code{local.dir}, and they are recorded in \code{registry}. The exceptions are the
 turtle campaigns tu116, tu117 and tu120 (see \code{require.wmo}).
 
-Campaigns not uploaded. The upload is blocked only when no deployment of the
-campaign with a WMO ID has any of sex, age class, length, estimated mass or
-actual mass in the AODN metadata table. Then no zip file is written, and every deployment
-is recorded in \code{registry}. Otherwise, the deployments with none of these are
-listed for review before the upload. Before upload, the zip file is checked:
+Deployments with none of sex, age class, length, estimated mass or actual
+mass are uploaded, and listed for review before the upload. Before upload,
+the zip file is checked:
 the run stops, and the zip file is removed, if it holds any deployment that
 should not be uploaded (a dropIDs deployment, or one with no WMO ID).
 
 Registry. \code{registry} is one .csv file for all DM QC'd campaigns, with one
 row for each deployment not uploaded to AODN, and the reason: no WMO ID
-(QC'd); QC'd, in a campaign with no sex, age class or animal measurements;
-not in the metadata file and not QC'd; or in the dropIDs file (not QC'd). Each run replaces the
+(QC'd); not in the metadata file and not QC'd; or in the dropIDs file (not
+QC'd). Each run replaces the
 campaign's rows, so a deployment leaves the registry when its campaign is
 run again and it is uploaded.
 
