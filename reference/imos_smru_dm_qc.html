@@ -32,7 +32,7 @@ the operator confirms. With upload = FALSE, run dm_upload() later.
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">ArgosQC</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.11-0</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.11-1</span>
       </span>
     </div>
 
@@ -117,6 +117,7 @@ the operator confirms. With <code>upload = FALSE</code>, run <code><a href="dm_u
 <span>  p2mdbtools <span class="op">=</span> <span class="st">"/opt/homebrew/Cellar/mdbtools/1.0.1/bin/"</span>,</span>
 <span>  download <span class="op">=</span> <span class="cn">NULL</span>,</span>
 <span>  review <span class="op">=</span> <span class="cn">TRUE</span>,</span>
+<span>  ask <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  upload <span class="op">=</span> <span class="cn">TRUE</span>,</span>
 <span>  local.dir <span class="op">=</span> <span class="st">"qc/dm_all"</span>,</span>
 <span>  registry <span class="op">=</span> <span class="st">"dm_not_uploaded.csv"</span>,</span>
@@ -230,6 +231,15 @@ per run, so the trim review and the QC use the same data</p></dd>
 (<code>TRUE</code>), or use the <code>trimIDs</code> file set in the config file (<code>FALSE</code>)</p></dd>
 
 
+<dt id="arg-ask">ask<a class="anchor" aria-label="anchor" href="#arg-ask"></a></dt>
+<dd><p>logical (default <code>TRUE</code>); ask the operator to confirm config
+file changes, built metadata, and QC of only the deployments in the
+metadata file when the SMRU server check is off. With <code>FALSE</code>, each is
+answered "yes" (menu choice 1) without asking, also outside an interactive
+session, and the answer is logged. It does not apply to the track end date
+review (use <code>review = FALSE</code>) or to the upload (see <code><a href="dm_upload.html">dm_upload()</a></code>)</p></dd>
+
+
 <dt id="arg-upload">upload<a class="anchor" aria-label="anchor" href="#arg-upload"></a></dt>
 <dd><p>logical; review and upload the zip file with <code><a href="dm_upload.html">dm_upload()</a></code>
 once the QC is done. The upload always needs confirmation in an
@@ -310,8 +320,9 @@ run again and it is uploaded.</p>
 <code>"time.step": 6</code> and <code>"min.gap": 48</code>; the <code>meta</code> section derived as below;
 and any <code>meta.file</code>, <code>dropIDs</code>, <code>smru.usr</code>, <code>smru.pwd</code>, <code>download</code> and
 <code>model.args</code> supplied. Every change is listed and must be confirmed before
-the file is rewritten. If <code>config</code> does not exist, it is built from the
-species defaults and the arguments.</p>
+the file is rewritten (confirmed automatically with <code>ask = FALSE</code>). If
+<code>config</code> does not exist, it is built from the species defaults and the
+arguments.</p>
 <p>The <code>meta</code> section. <code>species</code> and <code>release_site</code> are taken, in order of
 precedence, from the arguments, from the IMOS metadata file (the <code>Species</code>
 and <code>Location</code> of the campaign's deployments) and from the existing config

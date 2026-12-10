@@ -17,7 +17,7 @@
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">ArgosQC</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.11-0</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.11-1</span>
       </span>
     </div>
 
@@ -67,6 +67,15 @@
       <small>Source: <a href="https://github.com/ianjonsen/ArgosQC/blob/main/NEWS.md" class="external-link"><code>NEWS.md</code></a></small>
     </div>
 
+    <div class="section level2">
+<h2 class="page-header" data-toc-text="0.11-1.9002" id="argosqc-011-19002">ArgosQC 0.11-1.9002<a class="anchor" aria-label="anchor" href="#argosqc-011-19002"></a></h2>
+<ul><li>Re-routing off land can move a location to an implausible position. A re-routed location is now reverted to its SSM-predicted location when it was moved by re-routing and both legs, to the previous and the next location, are longer than 1000 km or faster than 2 x <code>vmax</code> (new internal <code><a href="../reference/qc_rr_fix.html">qc_rr_fix()</a></code>, applied after <code><a href="https://ianjonsen.github.io/aniMotum/reference/route_path.html" class="external-link">aniMotum::route_path()</a></code> in <code><a href="../reference/redo_multi_filter.html">redo_multi_filter()</a></code>, for <code><a href="../reference/smru_qc.html">smru_qc()</a></code> and <code><a href="../reference/wc_qc.html">wc_qc()</a></code>). Locations kept on land by re-routing are not checked. Reverted locations are listed in <code>&lt;diag.dir&gt;/&lt;cid&gt;_rerouted_reverted.csv</code> (<code>&lt;program&gt;_rerouted_reverted.csv</code> for <code><a href="../reference/wc_qc.html">wc_qc()</a></code>).</li>
+</ul></div>
+    <div class="section level2">
+<h2 class="page-header" data-toc-text="0.11-1.9001" id="argosqc-011-19001">ArgosQC 0.11-1.9001<a class="anchor" aria-label="anchor" href="#argosqc-011-19001"></a></h2>
+<ul><li>
+<code><a href="../reference/imos_smru_dm_qc.html">imos_smru_dm_qc()</a></code>: new argument <code>ask</code> (default <code>TRUE</code>). With <code>ask = FALSE</code>, the confirmations of config file changes, built metadata, and QC of only the deployments in the metadata file (SMRU server check off) are answered “yes” without asking, also outside an interactive session, and each is logged. Combined with <code>review = FALSE</code> and <code>upload = FALSE</code>, a recorded delayed-mode QC run can be repeated unattended. A missing release site still stops the run.</li>
+</ul></div>
     <div class="section level2">
 <h2 class="page-header" data-toc-text="0.10-2.9016" id="argosqc-010-29016">ArgosQC 0.10-2.9016<a class="anchor" aria-label="anchor" href="#argosqc-010-29016"></a></h2>
 <ul><li><p>When the config <code>proj</code> is null, <code><a href="../reference/smru_qc.html">smru_qc()</a></code> and <code><a href="../reference/wc_qc.html">wc_qc()</a></code> now project every track of a campaign with one projection, chosen by <code><a href="https://ianjonsen.github.io/aniMotum/reference/auto_crs.html" class="external-link">aniMotum::auto_crs()</a></code> from all the campaign’s locations (new internal <code><a href="../reference/qc_crs.html">qc_crs()</a></code>). Previously each track got its own projection (equidistant conic, oblique stereographic, or none within 25 degrees of the equator), so projected locations and SSM parameter estimates could not be compared among tracks. Locations outside the 0.5% and 99.5% quantiles of latitude are left out of the choice, so a single erroneous location cannot change it. The chosen projection replaces <code>"proj": null</code> in the config file, so later runs, near real-time or delayed-mode, use the same projection. Configs with a <code>proj</code> set are unchanged.</p></li>

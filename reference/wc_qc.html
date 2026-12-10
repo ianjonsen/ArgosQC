@@ -18,7 +18,7 @@ download to SSM-appended tag data files output as CSV files."><meta property="og
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">ArgosQC</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.11-0</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.11-1</span>
       </span>
     </div>
 
@@ -159,7 +159,11 @@ config file in place of null, so later runs use the same projection.</p></li>
 <li><p><code>reroute</code> a logical; whether QC'd tracks should be re-routed off of land
 (default is FALSE). Note, in some circumstances this can substantially
 increase processing time. Default land polygon data are sourced from the
-<code>ropensci/rnaturalearthhires</code> R package.</p></li>
+<code>ropensci/rnaturalearthhires</code> R package. A re-routed location moved
+implausibly far or fast (both legs, to the previous and the next
+location, longer than 1000 km or faster than 2 x <code>vmax</code>) is reverted to
+its SSM-predicted location (see <code><a href="qc_rr_fix.html">qc_rr_fix()</a></code>). Reverted locations are
+listed in <code>&lt;diag.dir&gt;/&lt;cid&gt;_rerouted_reverted.csv</code>.</p></li>
 <li><p><code>dist</code> the distance in km from outside the convex hull of observed
 locations from which to select land polygon data for re-routing. Ignored
 if <code>reroute = FALSE</code>.</p></li>
