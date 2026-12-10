@@ -971,8 +971,9 @@ imos_smru_dm_qc <- function(cid,
   weddell$proj <- "+proj=stere +lat_0=-90 +lat_ts=-71 +lon_0=160 +k=1 +ellps=WGS84 +units=km +no_defs"
   weddell$min.gap <- 48
   ## Australian sea lion and fur seals: shorter time step and gaps for short
-  ##  foraging trips. Fur seals: proj = NULL lets smru_prep_loc() choose an
-  ##  equidistant conic projection for each track from its latitude range.
+  ##  foraging trips. Fur seals: proj = NULL lets smru_qc() choose one
+  ##  projection for the campaign from all its locations (see qc_crs()) and
+  ##  write it into the config file.
   ##  Australian sea lion: one Lambert conformal conic projection for the
   ##  South Australian coast, so x and y are comparable across deployments
   otariid <- seal

@@ -13,15 +13,19 @@ wc_prep_loc(wc, meta, dropIDs, crs = NULL, program = "atn", QCmode = "nrt")
 
 \item{dropIDs}{WC DeploymentID's to be dropped (eg. tags were turned on but not deployed)}
 
-\item{crs}{a proj4string to re-project diag locations from longlat. Default is NULL
-which results in one of 4 possible projections applied automatically, based on
-the centroid of the tracks. See \code{overview} vignette for details.}
+\item{crs}{a proj4string to re-project diag locations from longlat. Default is
+NULL, in which case one projection for all the tracks is chosen from the
+extent of all the locations by \code{\link[aniMotum:auto_crs]{aniMotum::auto_crs()}} (see \code{\link[=qc_crs]{qc_crs()}}).}
 
 \item{program}{specify the aniBOS program contributing data (currently: 'atn', 'irap')}
 
 \item{QCmode}{specify whether QC is near real-time (nrt) or delayed-mode (dm).
 In delayed-mode QC, tracks end at a manual QC end or, for ATN, the metadata
 deployment stop, where given.}
+}
+\value{
+a tibble of projected tracks, with the projection used in attribute
+\code{crs}
 }
 \description{
 restructures Locations files, formats dates & lc's; keeps the

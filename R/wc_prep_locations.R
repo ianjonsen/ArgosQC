@@ -9,13 +9,16 @@
 ##' @param wc list of WC datafiles
 ##' @param meta metadata; its `QC_start_date` column sets the start of each track
 ##' @param dropIDs WC DeploymentID's to be dropped (eg. tags were turned on but not deployed)
-##' @param crs a proj4string to re-project diag locations from longlat. Default is NULL
-##' which results in one of 4 possible projections applied automatically, based on
-##' the centroid of the tracks. See `overview` vignette for details.
+##' @param crs a proj4string to re-project diag locations from longlat. Default is
+##' NULL, in which case one projection for all the tracks is chosen from the
+##' extent of all the locations by [aniMotum::auto_crs()] (see [qc_crs()]).
 ##' @param program specify the aniBOS program contributing data (currently: 'atn', 'irap')
 ##' @param QCmode specify whether QC is near real-time (nrt) or delayed-mode (dm).
 ##' In delayed-mode QC, tracks end at a manual QC end or, for ATN, the metadata
 ##' deployment stop, where given.
+##'
+##' @return a tibble of projected tracks, with the projection used in attribute
+##' `crs`
 ##'
 ##' @importFrom dplyr select left_join mutate filter group_by everything do
 ##' @importFrom dplyr ungroup rename select n lag first
@@ -149,72 +152,15 @@ wc_prep_loc <- function(wc,
     select(-dist, -dt, -spd, -test)
 
 
-  if (is.null(crs)) {
-    ## project lon,lat coords - use different projections depending where
-    ##  centroid of tracks lies latitudinally
-    proj.fn <- function(x) {
-      if ((mean(x$lat, na.rm = T, trim=0.05) > 25 &
-          mean(x$lat, na.rm = T, trim=0.05) <= 55) |
-          (mean(x$lat, na.rm = T, trim=0.05) < -25 &
-          mean(x$lat, na.rm = T, trim=0.05) >= -55)) {
-        lat25 <- quantile(x$lat, 0.25, na.rm = TRUE) |> round(0)
-        lat75 <- quantile(x$lat, 0.75, na.rm = TRUE) |> round(0)
-        mlon <- mean(ifelse(x$lon < 0, x$lon + 360, x$lon),
-                     na.rm = T,
-                     trim = 0.1) |>
-          round(0)
+  ## one projection for every track: the config proj, or one chosen from all
+  ##  the locations by aniMotum::auto_crs() (see qc_crs())
+  if (is.null(crs)) crs <- qc_crs(locs$lon, locs$lat)
 
-        x <- x |> sf::st_as_sf(coords = c("lon", "lat"), crs = 4326) |>
-          sf::st_transform(crs = paste0("+proj=eqdc +lat_1=",
-                                        lat25,
-                                        " +lat_2=",
-                                        lat75,
-                                        " +lon_0=",
-                                        mlon,
-                                        " +units=km +ellps=WGS84"))
-
-      } else if (mean(x$lat, na.rm = T, trim = 0.05) > 55 |
-                 mean(x$lat, na.rm = T, trim = 0.05) < -55) {
-        mlon <- mean(ifelse(x$lon < 0, x$lon + 360, x$lon),
-                     na.rm = T,
-                     trim = 0.1) |>
-          round(0)
-        mlat <- mean(x$lat, na.rm = T, trim = 0.05) |>
-          round(0)
-        x <- x |> sf::st_as_sf(coords = c("lon", "lat"), crs = 4326) |>
-          sf::st_transform(crs = paste0(
-            "+proj=stere +lon_0=",
-            mlon,
-            " +lat_0=",
-            mlat,
-            " +units=km +ellps=WGS84"
-          ))
-
-      } else if(mean(x$lat, na.rm = T, trim=0.05) <= 25 &
-                 mean(x$lat, na.rm = T, trim=0.05) >= -25) {
-
-        if(diff(range(x$lon, na.rm = T)) > 180) {
-          x <- x |> sf::st_as_sf(coords = c("lon", "lat"), crs = 4326) |>
-            sf::st_shift_longitude()
-
-        } else {
-          x <- x |> sf::st_as_sf(coords = c("lon", "lat"), crs = 4326)
-        }
-      }
-
-      x
-    }
-
-  } else {
-    proj.fn <- function(x) {
-      x |>
-        sf::st_as_sf(coords = c("lon", "lat"), crs = 4326) |>
-        sf::st_transform(., crs = crs)
-    }
-
+  proj.fn <- function(x) {
+    x |>
+      sf::st_as_sf(coords = c("lon", "lat"), crs = 4326) |>
+      sf::st_transform(crs = crs)
   }
-
-
 
   ## Reproject
   locs <- locs |>
@@ -237,6 +183,7 @@ wc_prep_loc <- function(wc,
     stop("program currently not supported")
 
   }
+  attr(locs, "crs") <- crs
 
   return(locs)
 }

@@ -31,8 +31,9 @@ smru_write_csv(
 have their own defined metadata structures, any other program name is treated as "Generic" but may not work properly.}
 
 \item{proj}{the proj4string specified in the .JSON config file & used to project
-the location data prior to SSM fitting. It is passed in here to be added to the
-output metadata .CSV file}
+the location data prior to SSM fitting. It is added to the output metadata
+.CSV file (\code{qc_proj4string}). If NULL, the projection each track was fitted
+in is added instead}
 
 \item{test}{should variables be tested for standards compliance, default is TRUE.
 Standards compliance is specific to the program. Currently, only program = \code{imos}

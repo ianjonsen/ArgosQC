@@ -83,10 +83,11 @@ locations
 \item \code{time.step} the prediction interval (in decimal hours) to be used by the
 SSM
 \item \code{proj} the proj4string to be used for the location data & for the
-SSM-estimated locations. Can be NULL, which will result in one of 5
-projections being used, depending on whether the centroid of the observed
-latitudes lies in N or S polar regions, temperate or equatorial regions, or
-if tracks straddle (or lie close to) -180,180 longitude.
+SSM-estimated locations. Every track of the campaign is projected with it.
+Can be null, in which case one projection for the whole campaign is chosen
+on the first run by \code{\link[aniMotum:auto_crs]{aniMotum::auto_crs()}}, from all the campaign's
+locations (see \code{\link[=qc_crs]{qc_crs()}}). The chosen projection is written into the
+config file in place of null, so later runs use the same projection.
 \item \code{reroute} a logical; whether QC'd tracks should be re-routed off of land
 (default is FALSE). Note, in some circumstances this can substantially
 increase processing time. Default land polygon data are sourced from the

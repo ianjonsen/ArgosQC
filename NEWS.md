@@ -1,3 +1,11 @@
+# ArgosQC 0.10-2.9016
+
+* When the config `proj` is null, `smru_qc()` and `wc_qc()` now project every track of a campaign with one projection, chosen by `aniMotum::auto_crs()` from all the campaign's locations (new internal `qc_crs()`). Previously each track got its own projection (equidistant conic, oblique stereographic, or none within 25 degrees of the equator), so projected locations and SSM parameter estimates could not be compared among tracks. Locations outside the 0.5% and 99.5% quantiles of latitude are left out of the choice, so a single erroneous location cannot change it. The chosen projection replaces `"proj": null` in the config file, so later runs, near real-time or delayed-mode, use the same projection. Configs with a `proj` set are unchanged.
+
+* `smru_prep_loc()` and `wc_prep_loc()` return the projection used in attribute `crs`.
+
+* Fixed: with a null `proj`, `smru_write_csv()` failed for IMOS (`qc_proj4string` did not exist). The IMOS AODN metadata table records the `proj` given, as before; with a null `proj`, it records the projection each track was fitted in.
+
 # ArgosQC 0.10-2.9015
 
 * `imos_smru_dm_qc()`: the upload is no longer blocked when no deployment has sex, age class, length, estimated mass or actual mass. Only two rules hold deployments back from AODN: no WMO ID (except tu116, tu117 and tu120; see `require.wmo`), and no release site (the run stops). Deployments with none of sex, age class, length, estimated mass or actual mass are uploaded, and still listed in the log and by `dm_upload()` for review. The registry no longer has the "campaign has no sex, age class or animal measurements" reason, and the run record no longer has `blocked`.

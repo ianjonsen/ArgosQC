@@ -197,10 +197,9 @@ SSM
 <li>
 
 `proj` the proj4string to be used for the location data & for the
-SSM-estimated locations. Can be NULL, which will result in one of 5
-projections being used, depending on whether the centroid of the
-observed latitudes lies in N or S polar regions, temperate or equatorial
-regions, or if tracks straddle (or lie close to) -180,180 longitude.
+SSM-estimated locations. Every track of the campaign is projected with
+it. Can be NULL, in which case one projection for the whole campaign is
+chosen on the first run (see below) and written into the config file.
 
 <li>
 
@@ -301,16 +300,24 @@ The `proj` argument specifies the projection (as a `proj4string`) to
 which the tag-measured locations are converted as input to the QC
 state-space model (SSM), ie. the working projection in `km` for the SSM.
 Any valid `proj4string` may be used, provided the units are in `km`. If
-`proj` is left as `NULL` then the QC algorithm will project the data
-differently depending on the centroid latitude of the tracks. The
-default projections are:
+`proj` is left as `NULL` then, on the first run, one projection for all
+the tracks of the campaign is chosen from the extent of all their
+locations by `aniMotum::auto_crs()`. Locations outside the 0.5% and 99.5%
+quantiles of latitude are left out of the choice, so a single erroneous
+location cannot change it. Every projection `auto_crs()` chooses is
+conformal:
 
-| Central Latitude or Longitude | Projection (with `+units=km`) |
+| Extent of the locations | Projection (with `+units=km`) |
 |:-----------------:|:---------------------------------------------------:|
-| -55 to -25 or 25 to 55 Lat | Equidistant Conic with standard parallels at the tracks' 25th & 75 percentile Latitudes |
-| \< -55 or \> 55 Lat | Stereographic with origin at the tracks' centroid |
-| -25 to 25 Lat | Mercator with origin at the tracks' centroid |
-| -25 to 25 Lat & Long straddles -180,180 | Longitudes are shifted to 0, 360 and a Mercator with origin at tracks' centroid |
+| Mercator stretch varies by less than 20% and all latitudes below 60 | Mercator, centred on the circular mean longitude |
+| One hemisphere, below 80 Lat | Lambert conformal conic, standard parallels one sixth and five sixths of the way through the latitude range |
+| Beyond 80 Lat, or more than 180 degrees of longitude above 55 Lat | Polar stereographic |
+| Spanning the equator | Oblique stereographic, centred on the locations |
+
+The chosen projection replaces `"proj": null` in the config file, so
+every later run of the campaign, near real-time or delayed-mode, uses the
+same projection. Projected locations and SSM parameter estimates are then
+comparable among the tracks of a campaign.
 
 The `model` argument specifies the `aniMotum` SSM to be used; typically
 either `rw` or `crw`. The latter is usually less biased when data gaps

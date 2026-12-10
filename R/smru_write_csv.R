@@ -9,8 +9,9 @@
 ##' @param program Determines structure of output metadata. The `imos`, `otn`, & `atn` programs
 ##' have their own defined metadata structures, any other program name is treated as "Generic" but may not work properly.
 ##' @param proj the proj4string specified in the .JSON config file & used to project
-##' the location data prior to SSM fitting. It is passed in here to be added to the
-##' output metadata .CSV file
+##' the location data prior to SSM fitting. It is added to the output metadata
+##' .CSV file (`qc_proj4string`). If NULL, the projection each track was fitted
+##' in is added instead
 ##' @param test should variables be tested for standards compliance, default is TRUE.
 ##' Standards compliance is specific to the program. Currently, only program = `imos`
 ##' has defined variable standard against which output compliance is tested.
@@ -69,7 +70,7 @@ smru_write_csv <- function(smru_ssm,
     meta <- meta |>
       mutate(qc_method = "ArgosQC",
              qc_method_version = as.character(packageVersion("ArgosQC")),
-             qc_proj4string = proj)
+             qc_proj4string = if (is.null(proj)) proj4string else proj)
 
     now <- Sys.time()
     attr(now, "tzone") <- "UTC"

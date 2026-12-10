@@ -71,10 +71,11 @@
 ##'   * `time.step` the prediction interval (in decimal hours) to be used by the
 ##'   SSM
 ##'   * `proj` the proj4string to be used for the location data & for the
-##'   SSM-estimated locations. Can be NULL, which will result in one of 5
-##'   projections being used, depending on whether the centroid of the observed
-##'   latitudes lies in N or S polar regions, temperate or equatorial regions, or
-##'   if tracks straddle (or lie close to) -180,180 longitude.
+##'   SSM-estimated locations. Every track of the campaign is projected with it.
+##'   Can be null, in which case one projection for the whole campaign is chosen
+##'   on the first run by [aniMotum::auto_crs()], from all the campaign's
+##'   locations (see [qc_crs()]). The chosen projection is written into the
+##'   config file in place of null, so later runs use the same projection.
 ##'   * `reroute` a logical; whether QC'd tracks should be re-routed off of land
 ##'   (default is FALSE). Note, in some circumstances this can substantially
 ##'   increase processing time. Default land polygon data are sourced from the
@@ -279,6 +280,16 @@ wc_qc <- function(wd,
     program = conf$setup$program,
     QCmode = conf$model$QCmode
   )
+
+  ## no projection in the config: keep the one chosen for the campaign from all
+  ##  its locations (see qc_crs()) and write it into the config file, so later
+  ##  runs use the same projection
+  if (is.null(conf$model$proj)) {
+    conf$model$proj <- attr(locs_sf, "crs")
+    message("No projection set in ", config, ". Using ", conf$model$proj,
+            ", chosen from all the campaign's locations by aniMotum::auto_crs().")
+    if (qc_write_proj(config, conf$model$proj)) message("Projection written to ", config, ".")
+  }
 
   ## truncate individual tracks (delayed-mode QC only; see trim_locs())
   if (!is.null(conf$harvest$trimIDs)) {
