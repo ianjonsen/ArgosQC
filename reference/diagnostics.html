@@ -23,7 +23,7 @@ line over the Argos locations, and the time outside the QC'd track shaded."><met
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">ArgosQC</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.10-2</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.11-0</span>
       </span>
     </div>
 
@@ -152,7 +152,9 @@ line over the Argos locations, and the time outside the QC'd track shaded.</p>
 
 
 <dt id="arg-qcmode">QCmode<a class="anchor" aria-label="anchor" href="#arg-qcmode"></a></dt>
-<dd><p>ignored (kept for compatibility)</p></dd>
+<dd><p>the QC mode. Near real-time QC (<code>"nrt"</code>, the default) writes
+one map per day, named <code>map_&lt;cid&gt;_&lt;date&gt;.png</code>; delayed-mode QC (<code>"dm"</code>)
+overwrites one map per campaign, named <code>map_&lt;cid&gt;.png</code></p></dd>
 
 
 <dt id="arg-tag-mfr">tag_mfr<a class="anchor" aria-label="anchor" href="#arg-tag-mfr"></a></dt>

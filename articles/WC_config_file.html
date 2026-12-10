@@ -36,7 +36,7 @@
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">ArgosQC</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.10-2</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.11-0</span>
       </span>
     </div>
 
@@ -241,11 +241,10 @@ be used by the SSM</p>
 </li>
 <li>
 <p><code>proj</code> the proj4string to be used for the location data
-&amp; for the SSM-estimated locations. Can be NULL, which will result in
-one of 5 projections being used, depending on whether the centroid of
-the observed latitudes lies in N or S polar regions, temperate or
-equatorial regions, or if tracks straddle (or lie close to) -180,180
-longitude.</p>
+&amp; for the SSM-estimated locations. Every track of the campaign is
+projected with it. Can be NULL, in which case one projection for the
+whole campaign is chosen on the first run (see below) and written into
+the config file.</p>
 </li>
 <li>
 <p><code>reroute</code> a logical; whether QC’d tracks should be
@@ -340,40 +339,49 @@ directory.</p>
 converted as input to the QC state-space model (SSM), ie. the working
 projection in <code>km</code> for the SSM. Any valid
 <code>proj4string</code> may be used, provided the units are in
-<code>km</code>. If <code>proj</code> is left as <code>NULL</code> then
-the QC algorithm will project the data differently depending on the
-centroid latitude of the tracks. The default projections are:</p>
+<code>km</code>. If <code>proj</code> is left as <code>NULL</code> then,
+on the first run, one projection for all the tracks of the campaign is
+chosen from the extent of all their locations by
+<code><a href="https://ianjonsen.github.io/aniMotum/reference/auto_crs.html" class="external-link">aniMotum::auto_crs()</a></code>. Locations outside the 0.5% and 99.5%
+quantiles of latitude are left out of the choice, so a single erroneous
+location cannot change it. Every projection <code>auto_crs()</code>
+chooses is conformal:</p>
 <table class="table">
 <colgroup>
 <col width="26%">
 <col width="73%">
 </colgroup>
 <thead><tr class="header">
-<th align="center">Central Latitude or Longitude</th>
+<th align="center">Extent of the locations</th>
 <th align="center">Projection (with <code>+units=km</code>)</th>
 </tr></thead>
 <tbody>
 <tr class="odd">
-<td align="center">-55 to -25 or 25 to 55 Lat</td>
-<td align="center">Equidistant Conic with standard parallels at the
-tracks’ 25th &amp; 75 percentile Latitudes</td>
+<td align="center">Mercator stretch varies by less than 20% and all
+latitudes below 60</td>
+<td align="center">Mercator, centred on the circular mean longitude</td>
 </tr>
 <tr class="even">
-<td align="center">&lt; -55 or &gt; 55 Lat</td>
-<td align="center">Stereographic with origin at the tracks’
-centroid</td>
+<td align="center">One hemisphere, below 80 Lat</td>
+<td align="center">Lambert conformal conic, standard parallels one sixth
+and five sixths of the way through the latitude range</td>
 </tr>
 <tr class="odd">
-<td align="center">-25 to 25 Lat</td>
-<td align="center">Mercator with origin at the tracks’ centroid</td>
+<td align="center">Beyond 80 Lat, or more than 180 degrees of longitude
+above 55 Lat</td>
+<td align="center">Polar stereographic</td>
 </tr>
 <tr class="even">
-<td align="center">-25 to 25 Lat &amp; Long straddles -180,180</td>
-<td align="center">Longitudes are shifted to 0, 360 and a Mercator with
-origin at tracks’ centroid</td>
+<td align="center">Spanning the equator</td>
+<td align="center">Oblique stereographic, centred on the locations</td>
 </tr>
 </tbody>
 </table>
+<p>The chosen projection replaces <code>"proj": null</code> in the
+config file, so every later run of the campaign, near real-time or
+delayed-mode, uses the same projection. Projected locations and SSM
+parameter estimates are then comparable among the tracks of a
+campaign.</p>
 <p>The <code>model</code> argument specifies the <code>aniMotum</code>
 SSM to be used; typically either <code>rw</code> or <code>crw</code>.
 The latter is usually less biased when data gaps are absent, the former

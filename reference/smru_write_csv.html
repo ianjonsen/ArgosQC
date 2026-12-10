@@ -17,7 +17,7 @@
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">ArgosQC</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.10-2</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.11-0</span>
       </span>
     </div>
 
@@ -115,8 +115,9 @@ have their own defined metadata structures, any other program name is treated as
 
 <dt id="arg-proj">proj<a class="anchor" aria-label="anchor" href="#arg-proj"></a></dt>
 <dd><p>the proj4string specified in the .JSON config file &amp; used to project
-the location data prior to SSM fitting. It is passed in here to be added to the
-output metadata .CSV file</p></dd>
+the location data prior to SSM fitting. It is added to the output metadata
+.CSV file (<code>qc_proj4string</code>). If NULL, the projection each track was fitted
+in is added instead</p></dd>
 
 
 <dt id="arg-test">test<a class="anchor" aria-label="anchor" href="#arg-test"></a></dt>

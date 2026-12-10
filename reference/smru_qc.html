@@ -21,7 +21,7 @@ within the wrapper fn."><meta property="og:image" content="https://ianjonsen.git
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">ArgosQC</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.10-2</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.11-0</span>
       </span>
     </div>
 
@@ -160,17 +160,19 @@ set and <code>QCmode</code> is not <code>dm</code>.</p></li>
 is installed in a non-standard location (e.g., on Macs when installed via
 Homebrew).</p></li>
 </ul></li>
-<li><p><code>model</code> config block specifies model- and data-specific parameters:</p><ul><li><p><code>model</code> the aniMotum SSM model to be used for the location QC - typically
-either <code>rw</code> or <code>crw</code>.</p></li>
+<li><p><code>model</code> config block specifies model- and data-specific parameters:</p><ul><li><p><code>model</code> the aniMotum SSM used for the location QC: <code>rw</code> (random walk),
+<code>crw</code> (correlated random walk) or <code>ou</code> (Ornstein-Uhlenbeck velocity). Any of
+the three can be used with any location data (Argos, Kinéis, GPS).</p></li>
 <li><p><code>vmax</code> for SSM fitting; max travel rate (m/s) to identify implausible
 locations</p></li>
 <li><p><code>time.step</code> the prediction interval (in decimal hours) to be used by the
 SSM</p></li>
 <li><p><code>proj</code> the proj4string to be used for the location data &amp; for the
-SSM-estimated locations. Can be NULL, which will result in one of 5
-projections being used, depending on whether the centroid of the observed
-latitudes lies in N or S polar regions, temperate or equatorial regions, or
-if tracks straddle (or lie close to) -180,180 longitude.</p></li>
+SSM-estimated locations. Every track of the campaign is projected with it.
+Can be null, in which case one projection for the whole campaign is chosen
+on the first run by <code><a href="https://ianjonsen.github.io/aniMotum/reference/auto_crs.html" class="external-link">aniMotum::auto_crs()</a></code>, from all the campaign's
+locations (see <code><a href="qc_crs.html">qc_crs()</a></code>). The chosen projection is written into the
+config file in place of null, so later runs use the same projection.</p></li>
 <li><p><code>reroute</code> a logical; whether QC'd tracks should be re-routed off of land
 (default is FALSE). Note, in some circumstances this can substantially
 increase processing time. Default land polygon data are sourced from the
@@ -201,6 +203,11 @@ in a large data gap (default is FALSE).</p></li>
 predicted locations (default is 72 h)</p></li>
 <li><p><code>QCmode</code> one of either <code>nrt</code> for Near Real-Time QC or <code>dm</code> for Delayed
 Mode QC.</p></li>
+<li><p><code>fix.psi</code> optional; <code>true</code> or <code>false</code>. Fixes (or estimates) the
+<code>aniMotum</code> error ellipse scaling parameter <code>psi</code> in the first-pass SSM
+fit for all tags. If absent, <code>psi</code> is estimated from the Argos error
+ellipses. Kinéis (KI) locations are fitted with the KI observation
+model, which does not use <code>psi</code>.</p></li>
 <li><p><code>inactive.days</code> optional; near real-time QC only. If no tag has
 transmitted (Argos location or GPS fix) for more than this many days, the
 QC stops with an error before any output is written (default is 7 days).</p></li>

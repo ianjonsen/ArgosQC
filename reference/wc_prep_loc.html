@@ -21,7 +21,7 @@ SSM-filtering. Tracks are not truncated at the first or last dive record."><meta
       </button>
       <span class="navbar-brand">
         <a class="navbar-link" href="../index.html">ArgosQC</a>
-        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.10-2</span>
+        <span class="version label label-default" data-toggle="tooltip" data-placement="bottom" title="">0.11-0</span>
       </span>
     </div>
 
@@ -101,9 +101,9 @@ SSM-filtering. Tracks are not truncated at the first or last dive record.</p>
 
 
 <dt id="arg-crs">crs<a class="anchor" aria-label="anchor" href="#arg-crs"></a></dt>
-<dd><p>a proj4string to re-project diag locations from longlat. Default is NULL
-which results in one of 4 possible projections applied automatically, based on
-the centroid of the tracks. See <code>overview</code> vignette for details.</p></dd>
+<dd><p>a proj4string to re-project diag locations from longlat. Default is
+NULL, in which case one projection for all the tracks is chosen from the
+extent of all the locations by <code><a href="https://ianjonsen.github.io/aniMotum/reference/auto_crs.html" class="external-link">aniMotum::auto_crs()</a></code> (see <code><a href="qc_crs.html">qc_crs()</a></code>).</p></dd>
 
 
 <dt id="arg-program">program<a class="anchor" aria-label="anchor" href="#arg-program"></a></dt>
@@ -116,6 +116,11 @@ In delayed-mode QC, tracks end at a manual QC end or, for ATN, the metadata
 deployment stop, where given.</p></dd>
 
 </dl></div>
+    <div id="value">
+    <h2>Value</h2>
+    <p>a tibble of projected tracks, with the projection used in attribute
+<code>crs</code></p>
+    </div>
 
   </div>
   <div class="col-md-3 hidden-xs hidden-sm" id="pkgdown-sidebar">

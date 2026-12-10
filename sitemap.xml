@@ -15,6 +15,7 @@
 <url><loc>https://ianjonsen.github.io/ArgosQC/reference/accept_trim_dates.html</loc></url>
 <url><loc>https://ianjonsen.github.io/ArgosQC/reference/approx_ssm.html</loc></url>
 <url><loc>https://ianjonsen.github.io/ArgosQC/reference/diagnostics.html</loc></url>
+<url><loc>https://ianjonsen.github.io/ArgosQC/reference/dm_upload.html</loc></url>
 <url><loc>https://ianjonsen.github.io/ArgosQC/reference/download_data.html</loc></url>
 <url><loc>https://ianjonsen.github.io/ArgosQC/reference/get_metadata.html</loc></url>
 <url><loc>https://ianjonsen.github.io/ArgosQC/reference/grab_QC.html</loc></url>
@@ -24,6 +25,10 @@
 <url><loc>https://ianjonsen.github.io/ArgosQC/reference/multi_filter.html</loc></url>
 <url><loc>https://ianjonsen.github.io/ArgosQC/reference/pull_local_data.html</loc></url>
 <url><loc>https://ianjonsen.github.io/ArgosQC/reference/push_2_aodn.html</loc></url>
+<url><loc>https://ianjonsen.github.io/ArgosQC/reference/qc_check_model.html</loc></url>
+<url><loc>https://ianjonsen.github.io/ArgosQC/reference/qc_crs.html</loc></url>
+<url><loc>https://ianjonsen.github.io/ArgosQC/reference/qc_fix_psi.html</loc></url>
+<url><loc>https://ianjonsen.github.io/ArgosQC/reference/qc_write_proj.html</loc></url>
 <url><loc>https://ianjonsen.github.io/ArgosQC/reference/redo_multi_filter.html</loc></url>
 <url><loc>https://ianjonsen.github.io/ArgosQC/reference/smru_append_ssm.html</loc></url>
 <url><loc>https://ianjonsen.github.io/ArgosQC/reference/smru_build_meta_imos.html</loc></url>
