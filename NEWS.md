@@ -1,3 +1,7 @@
+# ArgosQC 0.11-1.9002
+
+* Re-routing off land can move a location to an implausible position. A re-routed location is now reverted to its SSM-predicted location when it was moved by re-routing and both legs, to the previous and the next location, are longer than 1000 km or faster than 2 x `vmax` (new internal `qc_rr_fix()`, applied after `aniMotum::route_path()` in `redo_multi_filter()`, for `smru_qc()` and `wc_qc()`). Locations kept on land by re-routing are not checked. Reverted locations are listed in `<diag.dir>/<cid>_rerouted_reverted.csv` (`<program>_rerouted_reverted.csv` for `wc_qc()`).
+
 # ArgosQC 0.11-1.9001
 
 * `imos_smru_dm_qc()`: new argument `ask` (default `TRUE`). With `ask = FALSE`, the confirmations of config file changes, built metadata, and QC of only the deployments in the metadata file (SMRU server check off) are answered "yes" without asking, also outside an interactive session, and each is logged. Combined with `review = FALSE` and `upload = FALSE`, a recorded delayed-mode QC run can be repeated unattended. A missing release site still stops the run.
