@@ -53,8 +53,9 @@
 ##' `"time.step": 6` and `"min.gap": 48`; the `meta` section derived as below;
 ##' and any `meta.file`, `dropIDs`, `smru.usr`, `smru.pwd`, `download` and
 ##' `model.args` supplied. Every change is listed and must be confirmed before
-##' the file is rewritten. If `config` does not exist, it is built from the
-##' species defaults and the arguments.
+##' the file is rewritten (confirmed automatically with `ask = FALSE`). If
+##' `config` does not exist, it is built from the species defaults and the
+##' arguments.
 ##'
 ##' The `meta` section. `species` and `release_site` are taken, in order of
 ##' precedence, from the arguments, from the IMOS metadata file (the `Species`
@@ -149,6 +150,12 @@
 ##'   per run, so the trim review and the QC use the same data
 ##' @param review logical; review the suggested track end dates interactively
 ##'   (`TRUE`), or use the `trimIDs` file set in the config file (`FALSE`)
+##' @param ask logical (default `TRUE`); ask the operator to confirm config
+##'   file changes, built metadata, and QC of only the deployments in the
+##'   metadata file when the SMRU server check is off. With `FALSE`, each is
+##'   answered "yes" (menu choice 1) without asking, also outside an interactive
+##'   session, and the answer is logged. It does not apply to the track end date
+##'   review (use `review = FALSE`) or to the upload (see [dm_upload()])
 ##' @param upload logical; review and upload the zip file with [dm_upload()]
 ##'   once the QC is done. The upload always needs confirmation in an
 ##'   interactive session. With `FALSE`, call [dm_upload()] later
@@ -209,6 +216,7 @@ imos_smru_dm_qc <- function(cid,
                             p2mdbtools = "/opt/homebrew/Cellar/mdbtools/1.0.1/bin/",
                             download = NULL,
                             review = TRUE,
+                            ask = TRUE,
                             upload = TRUE,
                             local.dir = "qc/dm_all",
                             registry = "dm_not_uploaded.csv",
@@ -475,12 +483,17 @@ imos_smru_dm_qc <- function(cid,
                drop_chg)
       cat("\nChanges to ", config_path, " and the dropIDs file:\n",
           paste(chg, collapse = "\n"), "\n\n", sep = "")
-      if (!interactive()) {
-        stop("The config file needs changes, which must be confirmed in an interactive session.",
-             call. = FALSE)
+      if (ask && !interactive()) {
+        stop("The config file needs changes, which must be confirmed in an interactive session ",
+             "(or use ask = FALSE).", call. = FALSE)
       }
-      ans <- menu(c("Write these changes", "Stop"),
-                  title = "Update the config file and the dropIDs file?")
+      ans <- if (ask) {
+        menu(c("Write these changes", "Stop"),
+             title = "Update the config file and the dropIDs file?")
+      } else {
+        note("Config file changes confirmed automatically (ask = FALSE)", type = "review")
+        1L
+      }
       if (ans != 1) {
         note("Stopped by the operator: config file changes declined", type = "stop")
         return(invisible(NULL))
@@ -561,11 +574,15 @@ imos_smru_dm_qc <- function(cid,
     cat("\nThe SMRU server check is switched off (server.check = false), so no metadata can be ",
         "built.\n", length(not_qcd), " deployment(s) in the tag data are not in the metadata ",
         "file: ", paste(sort(not_qcd), collapse = ", "), "\n\n", sep = "")
-    if (!interactive()) {
+    if (ask && !interactive()) {
       stop("Deployments not in the metadata file, with the SMRU server check switched off: ",
-           "choose what to do in an interactive session.", call. = FALSE)
+           "choose what to do in an interactive session (or use ask = FALSE).", call. = FALSE)
     }
-    ans <- menu(c(paste0("QC only the deployments in the metadata file; record the others in ",
+    ans <- if (!ask) {
+      note("QC of only the deployments in the metadata file confirmed automatically ",
+           "(ask = FALSE)", type = "review")
+      1L
+    } else menu(c(paste0("QC only the deployments in the metadata file; record the others in ",
                          "the registry as not QC'd"),
                   "Stop"),
                 title = paste0("Deployments not in the metadata file for ", cid, ":"))
@@ -615,12 +632,17 @@ imos_smru_dm_qc <- function(cid,
       }
       rec <- file.path(wd, diag_dir, paste0(cid, "_built_metadata.csv"))
       write_csv(rv, rec, na = "")
-      if (!interactive()) {
-        stop("Built metadata must be confirmed in an interactive session. Review ", rec, ".",
-             call. = FALSE)
+      if (ask && !interactive()) {
+        stop("Built metadata must be confirmed in an interactive session (or use ask = FALSE). ",
+             "Review ", rec, ".", call. = FALSE)
       }
-      ans <- menu(c("Use this metadata", "Stop"),
-                  title = paste0("Use the built metadata for ", cid, "?"))
+      ans <- if (ask) {
+        menu(c("Use this metadata", "Stop"),
+             title = paste0("Use the built metadata for ", cid, "?"))
+      } else {
+        note("Built metadata confirmed automatically (ask = FALSE)", type = "review")
+        1L
+      }
       if (ans != 1) {
         note("Stopped by the operator: built metadata declined (", rec, ")", type = "stop")
         return(invisible(NULL))

@@ -1,3 +1,7 @@
+# ArgosQC 0.11-1.9001
+
+* `imos_smru_dm_qc()`: new argument `ask` (default `TRUE`). With `ask = FALSE`, the confirmations of config file changes, built metadata, and QC of only the deployments in the metadata file (SMRU server check off) are answered "yes" without asking, also outside an interactive session, and each is logged. Combined with `review = FALSE` and `upload = FALSE`, a recorded delayed-mode QC run can be repeated unattended. A missing release site still stops the run.
+
 # ArgosQC 0.10-2.9016
 
 * When the config `proj` is null, `smru_qc()` and `wc_qc()` now project every track of a campaign with one projection, chosen by `aniMotum::auto_crs()` from all the campaign's locations (new internal `qc_crs()`). Previously each track got its own projection (equidistant conic, oblique stereographic, or none within 25 degrees of the equator), so projected locations and SSM parameter estimates could not be compared among tracks. Locations outside the 0.5% and 99.5% quantiles of latitude are left out of the choice, so a single erroneous location cannot change it. The chosen projection replaces `"proj": null` in the config file, so later runs, near real-time or delayed-mode, use the same projection. Configs with a `proj` set are unchanged.

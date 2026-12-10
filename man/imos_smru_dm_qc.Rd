@@ -21,6 +21,7 @@ imos_smru_dm_qc(
   p2mdbtools = "/opt/homebrew/Cellar/mdbtools/1.0.1/bin/",
   download = NULL,
   review = TRUE,
+  ask = TRUE,
   upload = TRUE,
   local.dir = "qc/dm_all",
   registry = "dm_not_uploaded.csv",
@@ -99,6 +100,13 @@ per run, so the trim review and the QC use the same data}
 
 \item{review}{logical; review the suggested track end dates interactively
 (\code{TRUE}), or use the \code{trimIDs} file set in the config file (\code{FALSE})}
+
+\item{ask}{logical (default \code{TRUE}); ask the operator to confirm config
+file changes, built metadata, and QC of only the deployments in the
+metadata file when the SMRU server check is off. With \code{FALSE}, each is
+answered "yes" (menu choice 1) without asking, also outside an interactive
+session, and the answer is logged. It does not apply to the track end date
+review (use \code{review = FALSE}) or to the upload (see \code{\link[=dm_upload]{dm_upload()}})}
 
 \item{upload}{logical; review and upload the zip file with \code{\link[=dm_upload]{dm_upload()}}
 once the QC is done. The upload always needs confirmation in an
@@ -186,8 +194,9 @@ Config file. If \code{config} exists, it is read and these settings are applied:
 \code{"time.step": 6} and \code{"min.gap": 48}; the \code{meta} section derived as below;
 and any \code{meta.file}, \code{dropIDs}, \code{smru.usr}, \code{smru.pwd}, \code{download} and
 \code{model.args} supplied. Every change is listed and must be confirmed before
-the file is rewritten. If \code{config} does not exist, it is built from the
-species defaults and the arguments.
+the file is rewritten (confirmed automatically with \code{ask = FALSE}). If
+\code{config} does not exist, it is built from the species defaults and the
+arguments.
 
 The \code{meta} section. \code{species} and \code{release_site} are taken, in order of
 precedence, from the arguments, from the IMOS metadata file (the \code{Species}
