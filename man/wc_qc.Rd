@@ -91,7 +91,11 @@ config file in place of null, so later runs use the same projection.
 \item \code{reroute} a logical; whether QC'd tracks should be re-routed off of land
 (default is FALSE). Note, in some circumstances this can substantially
 increase processing time. Default land polygon data are sourced from the
-\code{ropensci/rnaturalearthhires} R package.
+\code{ropensci/rnaturalearthhires} R package. A re-routed location moved
+implausibly far or fast (both legs, to the previous and the next
+location, longer than 1000 km or faster than 2 x \code{vmax}) is reverted to
+its SSM-predicted location (see \code{\link[=qc_rr_fix]{qc_rr_fix()}}). Reverted locations are
+listed in \verb{<diag.dir>/<cid>_rerouted_reverted.csv}.
 \item \code{dist} the distance in km from outside the convex hull of observed
 locations from which to select land polygon data for re-routing. Ignored
 if \code{reroute = FALSE}.

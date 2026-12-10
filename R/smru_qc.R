@@ -94,7 +94,11 @@
 ##'   * `reroute` a logical; whether QC'd tracks should be re-routed off of land
 ##'   (default is FALSE). Note, in some circumstances this can substantially
 ##'   increase processing time. Default land polygon data are sourced from the
-##'   `ropensci/rnaturalearthhires` R package.
+##'   `ropensci/rnaturalearthhires` R package. A re-routed location moved
+##'   implausibly far or fast (both legs, to the previous and the next
+##'   location, longer than 1000 km or faster than 2 x `vmax`) is reverted to
+##'   its SSM-predicted location (see [qc_rr_fix()]). Reverted locations are
+##'   listed in `<diag.dir>/<cid>_rerouted_reverted.csv`.
 ##'   * `dist` the distance in km from outside the convex hull of observed
 ##'   locations from which to select land polygon data for re-routing. Ignored
 ##'   if `reroute = FALSE`.
@@ -390,6 +394,11 @@ smru_qc <- function(wd,
 
   if(conf$model$reroute) message("QC'd locations estimated & rerouted...")
   else message("QC'd locations estimated...")
+
+  ## re-routed locations reverted to their SSM estimates (see qc_rr_fix())
+  if (isTRUE(as.logical(conf$model$reroute))) {
+    qc_rr_report(fit2, path = conf$setup$diag.dir, cid = paste(conf$harvest$cid, collapse = "_"))
+  }
 
 ## Mark SSM track segments for removal in data gaps > min.gap hours long
 ##  predicted & rerouted locations are 'marked' with a `keep` column

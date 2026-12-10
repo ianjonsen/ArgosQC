@@ -53,6 +53,8 @@ redo_multi_filter <-
            ...) {
 
   ## re-routing: locations within on-land intervals (onland) stay on land.
+  ##  Re-routed locations moved implausibly far or fast (both legs > 1000 km
+  ##  or > 2 * vmax) are reverted to their SSM-predicted locations
   ##  Needs an aniMotum version whose route_path() has the `onland` argument
   rp <- function(f) {
     args <- list(f, what = "predicted", map_scale = 10, dist = dist, barrier = barrier, ...)
@@ -63,7 +65,8 @@ redo_multi_filter <-
               "haul-out locations are re-routed off land. Update aniMotum.",
               call. = FALSE)
     }
-    do.call(aniMotum::route_path, args)
+    ## implausible re-routed locations back to their SSM estimates (qc_rr_fix())
+    qc_rr_fix(do.call(aniMotum::route_path, args), vmax = vmax)
   }
 
   oc <- which(sapply(fit$ssm, inherits, "try-error"))
