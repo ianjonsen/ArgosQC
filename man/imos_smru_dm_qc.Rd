@@ -190,8 +190,11 @@ campaign's rows, so a deployment leaves the registry when its campaign is
 run again and it is uploaded.
 
 Config file. If \code{config} exists, it is read and these settings are applied:
-\code{"QCmode": "dm"}; \code{"diag.dir": "qc/diag"}; for Weddell seals,
-\code{"time.step": 6} and \code{"min.gap": 48}; the \code{meta} section derived as below;
+\code{"QCmode": "dm"}; \code{"diag.dir": "qc/diag"}; for seals, sea lions and fur
+seals, the species \code{"time.step"} and \code{"min.gap"} (h): 6 and 168 for southern
+elephant seals, 6 and 72 for Weddell seals, 2 and 24 for Australian sea
+lions and fur seals (turtle configs keep their own); the \code{meta} section
+derived as below;
 and any \code{meta.file}, \code{dropIDs}, \code{smru.usr}, \code{smru.pwd}, \code{download} and
 \code{model.args} supplied. Every change is listed and must be confirmed before
 the file is rewritten (confirmed automatically with \code{ask = FALSE}). If

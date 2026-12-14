@@ -49,8 +49,11 @@
 ##' run again and it is uploaded.
 ##'
 ##' Config file. If `config` exists, it is read and these settings are applied:
-##' `"QCmode": "dm"`; `"diag.dir": "qc/diag"`; for Weddell seals,
-##' `"time.step": 6` and `"min.gap": 48`; the `meta` section derived as below;
+##' `"QCmode": "dm"`; `"diag.dir": "qc/diag"`; for seals, sea lions and fur
+##' seals, the species `"time.step"` and `"min.gap"` (h): 6 and 168 for southern
+##' elephant seals, 6 and 72 for Weddell seals, 2 and 24 for Australian sea
+##' lions and fur seals (turtle configs keep their own); the `meta` section
+##' derived as below;
 ##' and any `meta.file`, `dropIDs`, `smru.usr`, `smru.pwd`, `download` and
 ##' `model.args` supplied. Every change is listed and must be confirmed before
 ##' the file is rewritten (confirmed automatically with `ask = FALSE`). If
@@ -432,9 +435,11 @@ imos_smru_dm_qc <- function(cid,
       new$harvest <- append(new$harvest, list(trimIDs = NULL), after = pos)
     }
     new$model$QCmode <- "dm"
-    if (sp == "Leptonychotes weddellii") {
-      new$model$time.step <- 6
-      new$model$min.gap <- 48
+    ## seals, sea lions and fur seals: the agreed DM QC time.step and min.gap
+    ##  for the species replace any in the existing config
+    if (sp %in% .imos_dm_pinnipeds) {
+      new$model$time.step <- .imos_dm_model[[sp]]$time.step
+      new$model$min.gap <- .imos_dm_model[[sp]]$min.gap
     }
   }
   for (n in names(model.args)) new$model[n] <- list(model.args[[n]])
@@ -988,10 +993,12 @@ imos_smru_dm_qc <- function(cid,
                buffer = 0.5,
                centroids = TRUE,
                cut = FALSE,
-               min.gap = 72)
+               min.gap = 168)
+  ## agreed DM QC min.gap (h): southern elephant seals 168, Weddell seals 72,
+  ##  Australian sea lions and fur seals 24
   weddell <- seal
   weddell$proj <- "+proj=stere +lat_0=-90 +lat_ts=-71 +lon_0=160 +k=1 +ellps=WGS84 +units=km +no_defs"
-  weddell$min.gap <- 48
+  weddell$min.gap <- 72
   ## Australian sea lion and fur seals: shorter time step and gaps for short
   ##  foraging trips. Fur seals: proj = NULL lets smru_qc() choose one
   ##  projection for the campaign from all its locations (see qc_crs()) and
@@ -1025,6 +1032,11 @@ imos_smru_dm_qc <- function(cid,
        "Natator depressus" = turtle,
        "Chelonia mydas" = turtle)
 })
+
+## species whose DM QC time.step and min.gap are always set from .imos_dm_model
+.imos_dm_pinnipeds <- c("Mirounga leonina", "Leptonychotes weddellii",
+                        "Neophoca cinerea", "Arctocephalus forsteri",
+                        "Arctocephalus pusillus")
 
 
 ## ---- helpers (internal) ----
