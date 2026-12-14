@@ -180,7 +180,13 @@ Deployments with none of sex, age class, length, estimated mass or actual
 mass are uploaded, and listed for review before the upload. Before upload,
 the zip file is checked:
 the run stops, and the zip file is removed, if it holds any deployment that
-should not be uploaded (a dropIDs deployment, or one with no WMO ID).
+should not be uploaded (a dropIDs deployment, or one with no WMO ID), or if
+a summary, dive or haul-out file has a record with a missing \code{cnt} and no
+location (not accepted by AODN).
+
+Dive, haul-out, cruise and summary records with a missing \code{cnt} and no
+location are dropped by \code{smru_qc()} (see \code{smru_drop_unlocated()}), and
+listed in the log and in \verb{<diag.dir>/<cid>_unlocated_records.csv}.
 
 Registry. \code{registry} is one .csv file for all DM QC'd campaigns, with one
 row for each deployment not uploaded to AODN, and the reason: no WMO ID

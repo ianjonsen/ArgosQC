@@ -39,7 +39,13 @@
 ##' mass are uploaded, and listed for review before the upload. Before upload,
 ##' the zip file is checked:
 ##' the run stops, and the zip file is removed, if it holds any deployment that
-##' should not be uploaded (a dropIDs deployment, or one with no WMO ID).
+##' should not be uploaded (a dropIDs deployment, or one with no WMO ID), or if
+##' a summary, dive or haul-out file has a record with a missing `cnt` and no
+##' location (not accepted by AODN).
+##'
+##' Dive, haul-out, cruise and summary records with a missing `cnt` and no
+##' location are dropped by `smru_qc()` (see `smru_drop_unlocated()`), and
+##' listed in the log and in `<diag.dir>/<cid>_unlocated_records.csv`.
 ##'
 ##' Registry. `registry` is one .csv file for all DM QC'd campaigns, with one
 ##' row for each deployment not uploaded to AODN, and the reason: no WMO ID
@@ -787,6 +793,16 @@ imos_smru_dm_qc <- function(cid,
                  })
   setwd(wd)
   note("smru_qc() completed", type = "done")
+  ## records with no cnt and no location, dropped by smru_drop_unlocated()
+  ##  in smru_qc()
+  ev_file <- file.path(wd, diag_dir, paste0(cid, "_unlocated_records.csv"))
+  if (file.exists(ev_file) && file.mtime(ev_file) >= qc_started) {
+    ev <- read.csv(ev_file, stringsAsFactors = FALSE)
+    note(sum(ev$n_dropped), " record(s) with no cnt and no location: ",
+         paste0(ev$ref, " ", ev$table, " ", ev$n_dropped, " (", substr(ev$first_date, 1, 10),
+                " to ", substr(ev$last_date, 1, 10), ")", collapse = "; "),
+         "; record: ", ev_file, type = "excluded")
+  }
   ## the smru_qc() results identify the deployments to upload
   if (!is.list(qc) || is.null(qc$meta)) {
     stop("smru_qc() returned no results: set \"return.R\": true in the config setup block.",
@@ -924,6 +940,20 @@ imos_smru_dm_qc <- function(cid,
            call. = FALSE)
     }
     note("Zip file checked: only deployments to upload (", length(upload_ids), ")", type = "done")
+
+    ## AODN rejects summary, dive and haul-out records with a missing cnt and
+    ##  no location
+    na_cnt <- dm_qc_na_check(zip_file)
+    if (nrow(na_cnt) > 0) {
+      file.remove(zip_file)
+      msg <- paste0(na_cnt$file, " ", na_cnt$ref, ": ", na_cnt$n, collapse = "; ")
+      note("Zip file check FAILED: records with no cnt and no location (not accepted by AODN) in ",
+           msg, ". Zip file removed. Check the tag data of these deployments.", type = "stop")
+      stop("Records with no cnt and no location in the AODN output of ", cid, ": ", msg,
+           call. = FALSE)
+    }
+    note("Zip file checked: no records with no cnt and no location in the summary, dive and haul-out files",
+         type = "done")
   }
 
   ## ---- run record, read by dm_upload() ----
@@ -1216,6 +1246,34 @@ dm_qc_zip_check <- function(zip_file, refs) {
     unlist(d, use.names = FALSE)
   }))
   sort(intersect(refs, unique(found)))
+}
+
+## the rows with a missing cnt and no location, by file and deployment, in
+##  the summary, dive and haul-out .csv files of a zip file of QC output
+##  (location: lat and lon; for the summary file, which has neither, ssm_lon
+##  and ssm_lat). AODN rejects these files with such rows. Rows with a missing
+##  cnt and a location are accepted
+dm_qc_na_check <- function(zip_file, tables = c("summary", "dive", "haulout")) {
+  out <- data.frame(file = character(0), ref = character(0), n = integer(0))
+  tmp <- tempfile("nacheck_")
+  dir.create(tmp)
+  on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
+  files <- unzip(zip_file, exdir = tmp)
+  files <- files[grepl(paste0("_(", paste(tables, collapse = "|"), ")_.*\\.csv$"),
+                       basename(files))]
+  for (f in files) {
+    cols <- if (grepl("_summary_", basename(f))) c("cnt", "ssm_lon", "ssm_lat") else
+      c("cnt", "lat", "lon")
+    d <- suppressWarnings(suppressMessages(
+      read_csv(f, col_types = cols(.default = col_character()),
+               col_select = dplyr::any_of(c("ref", cols)), progress = FALSE)))
+    if (!all(c("ref", cols) %in% names(d))) next
+    miss <- Reduce(`&`, lapply(d[cols], function(v) is.na(v) | v == "" | v == "NA"))
+    if (!any(miss)) next
+    n <- table(d$ref[miss])
+    out <- rbind(out, data.frame(file = basename(f), ref = names(n), n = as.integer(n)))
+  }
+  out
 }
 
 ## open a file with the system's default application

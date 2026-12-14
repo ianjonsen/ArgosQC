@@ -418,6 +418,15 @@ smru_ssm <- smru_append_ssm(
   dropIDs = dropIDs
 )
 
+## delayed-mode QC: drop dive, haul-out, cruise and summary records with no
+##  cnt and no location (not accepted by AODN; usually records of a
+##  reactivated tag, or misdated records; see smru_drop_unlocated())
+if (identical(as.character(conf$model$QCmode), "dm")) {
+  smru_ssm <- smru_drop_unlocated(smru_ssm,
+                                  path = conf$setup$diag.dir,
+                                  cid = conf$harvest$cid)
+}
+
 
 ## Generate SSM fit diagnostics & SSM-predicted track map
 message("Generating QC diagnostic plots...")
