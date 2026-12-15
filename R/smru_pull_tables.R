@@ -245,10 +245,10 @@ smru_pull_tables <- function(cids,
         }
       }) |>
         bind_rows()
-
-      ## remove gps table if all locations within HQ.buf
-      if(nrow(smru$gps) == 0) smru[["gps"]] <- NULL
     }
+    ## remove gps table if it is empty in the .mdb or all locations were
+    ##  within HQ.buf (a 0-row gps table fails in aniMotum::format_data())
+    if(nrow(smru$gps) == 0) smru[["gps"]] <- NULL
   }
 
   ## first location date of each tag: dive, CTD, haul-out, summary and cruise

@@ -1,10 +1,10 @@
-# ArgosQC 0.11-2
+# ArgosQC 0.11-1
 
 * Delayed-mode QC: `smru_qc()` now drops dive, haul-out and cruise records with a missing `cnt` and a missing `lat` and `lon`, and summary periods with a missing `cnt` and no SSM-estimated location (the summary table has no `lat` or `lon`), with the new internal `smru_drop_unlocated()`. AODN does not accept these records. Records with a missing `cnt` and a location are kept. The dropped records are counted by deployment and table in `<diag.dir>/<cid>_unlocated_records.csv`, and listed in the `imos_smru_dm_qc()` log. Previously they were kept: ct152-F781-BAT-19 (track ending November 2019) kept 947 dives, 51 summary periods and 2 haul-outs from February 2022 with no `cnt`, `lat` or `lon`, and AODN rejected the ct152 summary, dive and haul-out files. The CTD, diag and gps tables are not changed. Near real-time QC is unchanged.
 
 * `imos_smru_dm_qc()`: the zip file check now also stops the run, and removes the zip file, if a summary, dive or haul-out file has a record with a missing `cnt` and no location (new internal `dm_qc_na_check()`).
 
-# ArgosQC 0.11-1
+* `smru_qc()`: a gps table that exists in the .mdb file but has no rows is now dropped by `smru_pull_tables()`, and `smru_prep_loc()` skips a gps table with no rows. Previously `aniMotum::format_data()` failed on the empty table with "replacement has 1 row, data has 0" (ct6, ct11).
 
 * `imos_smru_dm_qc()`: the agreed delayed-mode QC `min.gap` (h) by species is now used in every run: 168 for southern elephant seals (was 72), 72 for Weddell seals (was 48), 24 for Australian sea lions and fur seals (unchanged). `time.step` stays 6 h for southern elephant and Weddell seals and 2 h for sea lions and fur seals. When an existing config is rewritten, these species values now replace its `time.step` and `min.gap` for all seals, sea lions and fur seals (previously only Weddell seals were reset, to 48). Turtle configs keep their own values. `model.args` still overrides both.
 

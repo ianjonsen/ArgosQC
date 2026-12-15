@@ -104,7 +104,8 @@ smru_prep_loc <- function(smru,
                                    smaj > 0 & smaj == smin & eor == 0,
                                  smaj, NA_real_))
 
-  if("gps" %in% names(smru)) {
+  ## skip a gps table emptied by earlier steps (eg. the deployment start trim)
+  if("gps" %in% names(smru) && nrow(smru$gps) > 0) {
    gps <- smru$gps |>
      rename(date = d_date) |>
       aniMotum::format_data(id = "ref",
