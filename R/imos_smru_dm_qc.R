@@ -40,12 +40,17 @@
 ##' the zip file is checked:
 ##' the run stops, and the zip file is removed, if it holds any deployment that
 ##' should not be uploaded (a dropIDs deployment, or one with no WMO ID), or if
-##' a summary, dive or haul-out file has a record with a missing `cnt` and no
-##' location (not accepted by AODN).
+##' a file has a missing value in a field that AODN requires (see the internal
+##' `.aodn_required`: `cnt` in the summary, dive and haul-out files,
+##' `haulout_number` in the haul-out file, and the deployment, PTT and date
+##' fields of every file).
 ##'
 ##' Dive, haul-out, cruise and summary records with a missing `cnt` and no
 ##' location are dropped by `smru_qc()` (see `smru_drop_unlocated()`), and
 ##' listed in the log and in `<diag.dir>/<cid>_unlocated_records.csv`.
+##' Haul-out records with no `haulout_number` are dropped (see
+##' `smru_aodn_required()`), and listed in the log and in
+##' `<diag.dir>/<cid>_aodn_required.csv`.
 ##'
 ##' Registry. `registry` is one .csv file for all DM QC'd campaigns, with one
 ##' row for each deployment not uploaded to AODN, and the reason: no WMO ID
@@ -803,6 +808,15 @@ imos_smru_dm_qc <- function(cid,
                 " to ", substr(ev$last_date, 1, 10), ")", collapse = "; "),
          "; record: ", ev_file, type = "excluded")
   }
+  ## haul-outs with no haulout_number, dropped by smru_aodn_required() in
+  ##  smru_qc()
+  rq_file <- file.path(wd, diag_dir, paste0(cid, "_aodn_required.csv"))
+  if (file.exists(rq_file) && file.mtime(rq_file) >= qc_started) {
+    rq <- read.csv(rq_file, stringsAsFactors = FALSE)
+    note("Records conformed to the fields AODN requires: ",
+         paste0(rq$ref, " ", rq$table, " ", rq$action, " ", rq$n, collapse = "; "),
+         "; record: ", rq_file, type = "review")
+  }
   ## the smru_qc() results identify the deployments to upload
   if (!is.list(qc) || is.null(qc$meta)) {
     stop("smru_qc() returned no results: set \"return.R\": true in the config setup block.",
@@ -941,19 +955,19 @@ imos_smru_dm_qc <- function(cid,
     }
     note("Zip file checked: only deployments to upload (", length(upload_ids), ")", type = "done")
 
-    ## AODN rejects summary, dive and haul-out records with a missing cnt and
-    ##  no location
-    na_cnt <- dm_qc_na_check(zip_file)
-    if (nrow(na_cnt) > 0) {
+    ## AODN rejects a file with a missing value in a required field
+    na_req <- dm_qc_na_check(zip_file)
+    if (nrow(na_req) > 0) {
       file.remove(zip_file)
-      msg <- paste0(na_cnt$file, " ", na_cnt$ref, ": ", na_cnt$n, collapse = "; ")
-      note("Zip file check FAILED: records with no cnt and no location (not accepted by AODN) in ",
-           msg, ". Zip file removed. Check the tag data of these deployments.", type = "stop")
-      stop("Records with no cnt and no location in the AODN output of ", cid, ": ", msg,
+      msg <- paste0(na_req$table, " ", na_req$field, " ", na_req$ref, ": ", na_req$n,
+                    collapse = "; ")
+      note("Zip file check FAILED: missing values in fields required by AODN (table field ",
+           "deployment: rows): ", msg, ". Zip file removed. Check the tag data of these ",
+           "deployments.", type = "stop")
+      stop("Missing values in fields required by AODN in the output of ", cid, ": ", msg,
            call. = FALSE)
     }
-    note("Zip file checked: no records with no cnt and no location in the summary, dive and haul-out files",
-         type = "done")
+    note("Zip file checked: no missing values in fields required by AODN", type = "done")
   }
 
   ## ---- run record, read by dm_upload() ----
@@ -1248,30 +1262,47 @@ dm_qc_zip_check <- function(zip_file, refs) {
   sort(intersect(refs, unique(found)))
 }
 
-## the rows with a missing cnt and no location, by file and deployment, in
-##  the summary, dive and haul-out .csv files of a zip file of QC output
-##  (location: lat and lon; for the summary file, which has neither, ssm_lon
-##  and ssm_lat). AODN rejects these files with such rows. Rows with a missing
-##  cnt and a location are accepted
-dm_qc_na_check <- function(zip_file, tables = c("summary", "dive", "haulout")) {
-  out <- data.frame(file = character(0), ref = character(0), n = integer(0))
+## fields AODN requires (a missing value fails its incoming checks), by AODN
+##  table. cnt and haulout_number are known from AODN's constraint errors
+##  (ft13, ct139); the deployment, PTT and date fields are filled in every
+##  file uploaded to date
+.aodn_required <- list(
+  summary = c("ref", "ptt", "cnt", "s_date", "e_date"),
+  dive = c("ref", "ptt", "cnt", "de_date"),
+  haulout = c("ref", "ptt", "s_date", "e_date", "haulout_number", "cnt"),
+  ctd = c("ref", "ptt", "end_date"),
+  diag = c("ref", "ptt", "d_date"),
+  ssmoutputs = c("ref", "date", "lon", "lat"),
+  metadata = c("device_id", "ptt")
+)
+
+## the rows with a missing value in a field AODN requires (.aodn_required), by
+##  table, field and deployment, in the .csv files of a zip file of QC output
+dm_qc_na_check <- function(zip_file, required = .aodn_required) {
+  out <- data.frame(table = character(0), field = character(0), ref = character(0),
+                    n = integer(0))
   tmp <- tempfile("nacheck_")
   dir.create(tmp)
   on.exit(unlink(tmp, recursive = TRUE), add = TRUE)
   files <- unzip(zip_file, exdir = tmp)
-  files <- files[grepl(paste0("_(", paste(tables, collapse = "|"), ")_.*\\.csv$"),
-                       basename(files))]
+  files <- files[grepl("\\.csv$", files)]
   for (f in files) {
-    cols <- if (grepl("_summary_", basename(f))) c("cnt", "ssm_lon", "ssm_lat") else
-      c("cnt", "lat", "lon")
+    tb <- sub("^.*QC_([a-z]+)_.*$", "\\1", basename(f))
+    req <- required[[tb]]
+    if (is.null(req)) next
+    id <- if (tb == "metadata") "device_id" else "ref"
     d <- suppressWarnings(suppressMessages(
-      read_csv(f, col_types = cols(.default = col_character()),
-               col_select = dplyr::any_of(c("ref", cols)), progress = FALSE)))
-    if (!all(c("ref", cols) %in% names(d))) next
-    miss <- Reduce(`&`, lapply(d[cols], function(v) is.na(v) | v == "" | v == "NA"))
-    if (!any(miss)) next
-    n <- table(d$ref[miss])
-    out <- rbind(out, data.frame(file = basename(f), ref = names(n), n = as.integer(n)))
+      read_csv(f, col_types = cols(.default = col_character()), na = character(),
+               col_select = dplyr::any_of(unique(c(id, req))), progress = FALSE)))
+    ## a required field absent from the file is missing in every row
+    for (v in setdiff(req, names(d))) d[[v]] <- NA_character_
+    for (v in req) {
+      miss <- is.na(d[[v]]) | d[[v]] %in% c("", "NA")
+      if (!any(miss)) next
+      ids <- if (id %in% names(d)) d[[id]][miss] else rep(NA_character_, sum(miss))
+      n <- table(ids, useNA = "ifany")
+      out <- rbind(out, data.frame(table = tb, field = v, ref = names(n), n = as.integer(n)))
+    }
   }
   out
 }

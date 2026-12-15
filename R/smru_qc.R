@@ -425,6 +425,11 @@ if (identical(as.character(conf$model$QCmode), "dm")) {
   smru_ssm <- smru_drop_unlocated(smru_ssm,
                                   path = conf$setup$diag.dir,
                                   cid = conf$harvest$cid)
+  ## haul-outs with no haulout_number dropped (a field AODN requires; see
+  ##  smru_aodn_required())
+  smru_ssm <- smru_aodn_required(smru_ssm,
+                                 path = conf$setup$diag.dir,
+                                 cid = conf$harvest$cid)
 }
 
 

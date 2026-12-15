@@ -181,12 +181,17 @@ mass are uploaded, and listed for review before the upload. Before upload,
 the zip file is checked:
 the run stops, and the zip file is removed, if it holds any deployment that
 should not be uploaded (a dropIDs deployment, or one with no WMO ID), or if
-a summary, dive or haul-out file has a record with a missing \code{cnt} and no
-location (not accepted by AODN).
+a file has a missing value in a field that AODN requires (see the internal
+\code{.aodn_required}: \code{cnt} in the summary, dive and haul-out files,
+\code{haulout_number} in the haul-out file, and the deployment, PTT and date
+fields of every file).
 
 Dive, haul-out, cruise and summary records with a missing \code{cnt} and no
 location are dropped by \code{smru_qc()} (see \code{smru_drop_unlocated()}), and
 listed in the log and in \verb{<diag.dir>/<cid>_unlocated_records.csv}.
+Haul-out records with no \code{haulout_number} are dropped (see
+\code{smru_aodn_required()}), and listed in the log and in
+\verb{<diag.dir>/<cid>_aodn_required.csv}.
 
 Registry. \code{registry} is one .csv file for all DM QC'd campaigns, with one
 row for each deployment not uploaded to AODN, and the reason: no WMO ID
