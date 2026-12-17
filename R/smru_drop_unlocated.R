@@ -8,7 +8,7 @@
 ##' tag, or misdated (for example, ct152-F781-BAT-19: a 2019 track, with dive,
 ##' summary and haul-out records from February 2022, in another format, with no
 ##' `cnt`, `lat` or `lon`). Records with a missing `cnt` and a location are
-##' kept. The CTD, diag and gps tables are not changed.
+##' dropped next, by `smru_aodn_required()`. The CTD, diag and gps tables are not changed.
 ##'
 ##' @param smru_ssm the SSM-appended SMRU tables, from `smru_append_ssm()`
 ##' @param path directory for the record of dropped records (`diag.dir`)

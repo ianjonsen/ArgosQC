@@ -48,7 +48,8 @@
 ##' Dive, haul-out, cruise and summary records with a missing `cnt` and no
 ##' location are dropped by `smru_qc()` (see `smru_drop_unlocated()`), and
 ##' listed in the log and in `<diag.dir>/<cid>_unlocated_records.csv`.
-##' Haul-out records with no `haulout_number` are dropped (see
+##' Haul-out records with no `haulout_number`, and dive, haul-out and summary
+##' records with no `cnt` (with or without a location), are dropped (see
 ##' `smru_aodn_required()`), and listed in the log and in
 ##' `<diag.dir>/<cid>_aodn_required.csv`.
 ##'

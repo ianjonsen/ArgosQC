@@ -3,7 +3,12 @@
 ##' @description Delayed-mode QC only, after `smru_drop_unlocated()`. AODN
 ##' rejects a file with a missing value in a required field (see the internal
 ##' `.aodn_required`). Haul-out records with a missing `haulout_number` (for
-##' example, 3 haul-outs of ct139-PCA078-16) are dropped.
+##' example, 3 haul-outs of ct139-PCA078-16) are dropped. Dive, haul-out and
+##' summary records with a missing `cnt` are dropped, also those with a
+##' location (those with no location are already dropped by
+##' `smru_drop_unlocated()`). For example, every haul-out and summary record of
+##' 8 ct6 deployments (ct6-10006-05 to ct6-10021-05) has no `cnt`; their dives
+##' have one. The CTD, diag and gps tables are not changed.
 ##'
 ##' @param smru_ssm the SSM-appended SMRU tables, from `smru_append_ssm()`
 ##' @param path directory for the record of changes (`diag.dir`)
@@ -34,6 +39,19 @@ smru_aodn_required <- function(smru_ssm, path = NULL, cid = NULL) {
         log[[length(log) + 1]] <- add_log(as.character(x$ref[drop]), "haulout",
                                           "dropped (no haulout_number)")
       }
+    }
+  }
+
+  ## dive, haul-out and summary records with no cnt dropped
+  for (tb in intersect(c("dive", "haulout", "ssummary"), names(smru_ssm))) {
+    x <- smru_ssm[[tb]]
+    if (is.null(x) || nrow(x) == 0 || !"cnt" %in% names(x)) next
+    drop <- is.na(x$cnt)
+    if (any(drop)) {
+      smru_ssm[[tb]] <- x[!drop, ]
+      log[[length(log) + 1]] <- add_log(as.character(x$ref[drop]),
+                                        ifelse(tb == "ssummary", "summary", tb),
+                                        "dropped (no cnt)")
     }
   }
 

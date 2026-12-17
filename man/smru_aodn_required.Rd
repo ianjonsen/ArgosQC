@@ -22,6 +22,11 @@ when there are none).
 Delayed-mode QC only, after \code{smru_drop_unlocated()}. AODN
 rejects a file with a missing value in a required field (see the internal
 \code{.aodn_required}). Haul-out records with a missing \code{haulout_number} (for
-example, 3 haul-outs of ct139-PCA078-16) are dropped.
+example, 3 haul-outs of ct139-PCA078-16) are dropped. Dive, haul-out and
+summary records with a missing \code{cnt} are dropped, also those with a
+location (those with no location are already dropped by
+\code{smru_drop_unlocated()}). For example, every haul-out and summary record of
+8 ct6 deployments (ct6-10006-05 to ct6-10021-05) has no \code{cnt}; their dives
+have one. The CTD, diag and gps tables are not changed.
 }
 \keyword{internal}

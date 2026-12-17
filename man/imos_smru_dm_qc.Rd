@@ -189,7 +189,8 @@ fields of every file).
 Dive, haul-out, cruise and summary records with a missing \code{cnt} and no
 location are dropped by \code{smru_qc()} (see \code{smru_drop_unlocated()}), and
 listed in the log and in \verb{<diag.dir>/<cid>_unlocated_records.csv}.
-Haul-out records with no \code{haulout_number} are dropped (see
+Haul-out records with no \code{haulout_number}, and dive, haul-out and summary
+records with no \code{cnt} (with or without a location), are dropped (see
 \code{smru_aodn_required()}), and listed in the log and in
 \verb{<diag.dir>/<cid>_aodn_required.csv}.
 

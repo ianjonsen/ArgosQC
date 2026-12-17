@@ -27,6 +27,6 @@ missing \code{cnt}. Such records are usually from a reactivated or redeployed
 tag, or misdated (for example, ct152-F781-BAT-19: a 2019 track, with dive,
 summary and haul-out records from February 2022, in another format, with no
 \code{cnt}, \code{lat} or \code{lon}). Records with a missing \code{cnt} and a location are
-kept. The CTD, diag and gps tables are not changed.
+dropped next, by \code{smru_aodn_required()}. The CTD, diag and gps tables are not changed.
 }
 \keyword{internal}
